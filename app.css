@@ -97,3 +97,20 @@ table.hist td:last-child{text-align:right;white-space:nowrap}
 details summary{cursor:pointer;color:var(--navy);font-weight:600;font-size:15px;padding:4px 0}
 .lastbox{display:flex;justify-content:space-between;align-items:baseline;gap:8px;background:var(--soft);border-radius:10px;padding:8px 10px;margin:6px 0}
 .lastbox b{font-size:17px;text-align:right}
+.daynav{display:flex;align-items:center;gap:8px;margin:6px 0}
+.daynav button{width:44px;height:44px;border-radius:50%;border:0;background:var(--card);font-size:24px;color:var(--ink)}
+.daynav button:disabled{opacity:.3}
+.daynav label{flex:1;position:relative;text-align:center;font-weight:700;font-size:18px;background:var(--card);border-radius:12px;padding:10px}
+.daynav input{position:absolute;inset:0;opacity:0;min-height:0}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:8px 0}
+.week button{border:0;background:transparent;color:var(--mute);font:600 12px inherit;font-family:inherit;padding:6px 0;border-radius:10px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.week button.on{background:var(--card);color:var(--ink)}
+.week i{width:10px;height:10px;border-radius:50%;display:block}
+.kline{display:flex;justify-content:space-between;align-items:flex-end}
+.kleft{font-size:30px;font-weight:800;line-height:1}
+.nb{margin-top:10px}.nbh{display:flex;justify-content:space-between;font-size:14px;gap:8px}.nbh span:last-child{color:var(--mute);text-align:right}.nbh b{color:var(--ink)}
+.nbt{height:8px;border-radius:4px;background:var(--soft);overflow:hidden;margin-top:4px}.nbt span{display:block;height:100%;border-radius:4px}
+.nbt.big{height:12px;margin:12px 0 4px}
+.meal{margin-top:16px}.mealh{display:flex;align-items:center;gap:8px}.mealh h3{flex:1}.mealh .btn{width:40px;padding:0;font-size:22px}
+.radio{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);flex:none}.radio.on{border:7px solid var(--acc)}
+nav.tabs a{font-size:10px}

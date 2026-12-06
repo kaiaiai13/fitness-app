@@ -1,6 +1,6 @@
 /* FitPlan – Training & Mealprep. Alle Daten bleiben auf dem Gerät (IndexedDB). */
 "use strict";
-const VERSION = "1.1.0";
+const VERSION = "1.2.0";
 
 /* ---------- Speicher (IndexedDB, Fallback localStorage) ---------- */
 const Store = {
@@ -35,7 +35,7 @@ const Store = {
   clear() { if (!this.db) { Object.keys(localStorage).filter(k => k.startsWith("fp:")).forEach(k => localStorage.removeItem(k)); return Promise.resolve(); }
     return new Promise((res) => { const tx = this.db.transaction("kv", "readwrite"); tx.objectStore("kv").clear(); tx.oncomplete = res; }); }
 };
-const DEFAULTS = { customEx: {}, hiddenEx: [], customRecipes: {}, hiddenRecipes: [], customFoods: {}, logs: [], workouts: {}, lastPicks: {}, selection: {}, shop: {}, portions: {}, meta: {} };
+const DEFAULTS = { customEx: {}, hiddenEx: [], customRecipes: {}, hiddenRecipes: [], customFoods: {}, logs: [], workouts: {}, lastPicks: {}, selection: {}, diary: {}, profile: {}, shop: {}, portions: {}, meta: {} };
 const KEYS = Object.keys(DEFAULTS);
 let S = JSON.parse(JSON.stringify(DEFAULTS));
 function save(k) { return Store.set(k, S[k]); }
@@ -49,7 +49,7 @@ const today = () => { const d = new Date(); return d.getFullYear() + "-" + Strin
 const fmtDate = (s) => { const [y, m, d] = s.split("-"); return `${+d}.${+m}.${y.slice(2)}`; };
 const num = (v) => { const n = parseFloat(String(v).replace(",", ".")); return isFinite(n) ? n : null; };
 const de = (n, d = 1) => (Math.round(n * 10 ** d) / 10 ** d).toLocaleString("de-DE");
-function toast(t) { const el = document.createElement("div"); el.className = "toast"; el.textContent = t; document.body.appendChild(el); setTimeout(() => el.remove(), 2400); }
+function toast(t) { $$(".toast").forEach((x) => x.remove()); const el = document.createElement("div"); el.className = "toast"; el.textContent = t; document.body.appendChild(el); setTimeout(() => el.remove(), 2400); }
 function sheet(html, onMount) {
   const m = document.createElement("div"); m.className = "modal"; m.innerHTML = `<div class="sheet">${html}</div>`;
   m.addEventListener("click", (e) => { if (e.target === m || e.target.closest("[data-close]")) m.remove(); });
@@ -185,10 +185,10 @@ let curTab = "training";
 function route() {
   const h = decodeURIComponent(location.hash.slice(1)) || "training";
   const [view, arg] = h.split(/:(.*)/s);
-  const tabOf = { training: "training", plan: "training", bib: "training", ex: "training", exedit: "training", rezepte: "rezepte", r: "rezepte", redit: "rezepte", verlauf: "verlauf", mehr: "mehr" };
+  const tabOf = { training: "training", plan: "training", bib: "training", ex: "training", exedit: "training", rezepte: "rezepte", r: "rezepte", redit: "rezepte", verlauf: "verlauf", mehr: "mehr", tagebuch: "tagebuch", ziele: "tagebuch" };
   curTab = tabOf[view] || "training";
   $$("nav.tabs a").forEach((a) => a.classList.toggle("on", a.dataset.tab === curTab));
-  const fn = { training: vTraining, plan: vPlan, bib: vBib, ex: vEx, exedit: vExEdit, rezepte: vRecipes, r: vRecipe, redit: vRecipeEdit, verlauf: vHistory, mehr: vMore }[view] || vTraining;
+  const fn = { training: vTraining, plan: vPlan, bib: vBib, ex: vEx, exedit: vExEdit, rezepte: vRecipes, r: vRecipe, redit: vRecipeEdit, verlauf: vHistory, mehr: vMore, tagebuch: vDiary, ziele: vGoals }[view] || vTraining;
   const app = $("#app"); app.innerHTML = ""; fn(app, arg); window.scrollTo(0, 0);
 }
 const go = (h) => { if (location.hash === "#" + h) route(); else location.hash = h; };
@@ -421,11 +421,11 @@ function vRecipe(app, id) {
   draw();
 }
 function vRecipeEdit(app, id) {
-  const isNew = id === "neu", src = isNew ? { name: "", portions: 5, time: "", eat: "", tags: [], ing: [{ q: "", u: "g", n: "", f: null }], steps: [] } : recipeById(id);
+  const fromDiary = id === "neu-tb", isNew = id === "neu" || fromDiary, src = isNew ? { name: "", portions: fromDiary ? 1 : 5, tags: fromDiary ? ["Gericht"] : [], time: "", eat: "", ing: [{ q: "", u: "g", n: "", f: null }], steps: [] } : recipeById(id);
   if (!src) return vRecipes(app);
   const d = JSON.parse(JSON.stringify(src));
   const names = Object.values(Object.assign({}, FOODS, S.customFoods)).map((f) => f.n);
-  app.innerHTML = `<a class="back" href="javascript:history.back()">‹ Zurück</a><h1>${isNew ? "Neues Rezept" : "Rezept bearbeiten"}</h1>
+  app.innerHTML = `<a class="back" href="javascript:history.back()">‹ Zurück</a><h1>${fromDiary ? "Neues Gericht" : isNew ? "Neues Rezept" : "Rezept bearbeiten"}</h1>${fromDiary ? '<p class="sub">Trage die Zutaten ein. Danach findest du das Gericht im Tagebuch über die Suche und unter Rezepte.</p>' : ""}
   <label class="f">Name</label><input id="n" value="${esc(d.name)}" placeholder="z. B. Chili sin Carne">
   <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px"><div><label class="f">Portionen</label><input id="por" inputmode="numeric" value="${esc(d.portions)}"></div><div><label class="f">Zeit (Minuten)</label><input id="time" inputmode="numeric" value="${esc(d.time || "")}"></div></div>
   <label class="f">Hinweis (z. B. Kalt essbar)</label><input id="eat" value="${esc(d.eat || "")}">
@@ -462,7 +462,7 @@ function vRecipeEdit(app, id) {
     d.ing = d.ing.filter((i) => i.n && i.n.trim());
     const m = {}; $$("[data-m]", app).forEach((el) => { const v = num(el.value); if (v != null) m[el.dataset.m] = v; }); d.manual = m.k ? m : null;
     const nid = isNew ? "c_" + uid() : id; d.id = nid; S.customRecipes[nid] = d;
-    save("customRecipes").then(() => { toast("Rezept gespeichert"); go("r:" + nid); });
+    save("customRecipes").then(() => { toast(fromDiary ? "Gericht gespeichert. Jetzt über + hinzufügen." : "Rezept gespeichert"); go(fromDiary ? "tagebuch" : "r:" + nid); });
   };
 }
 function foodSheet(ing, done) {
@@ -481,7 +481,7 @@ function foodSheet(ing, done) {
 function vMore(app) {
   const lb = S.meta.lastBackup;
   app.innerHTML = `<h1>Backup</h1><p class="sub">Alle Daten liegen nur auf diesem iPhone. Sichere sie regelmäßig, z. B. in iCloud Drive.</p>
-  <div class="card"><h3>Daten sichern</h3><p class="small">${lb ? "Letztes Backup: " + new Date(lb).toLocaleDateString("de-DE") : "Noch kein Backup."} · ${S.logs.length} Trainingseinträge, ${Object.keys(S.customEx).length} eigene/angepasste Übungen, ${Object.keys(S.customRecipes).length} eigene Rezepte</p>
+  <div class="card"><h3>Daten sichern</h3><p class="small">${lb ? "Letztes Backup: " + new Date(lb).toLocaleDateString("de-DE") : "Noch kein Backup."} · ${S.logs.length} Trainingseinträge, ${Object.keys(S.customEx).length} eigene/angepasste Übungen, ${Object.keys(S.customRecipes).length} eigene Rezepte, ${Object.keys(S.diary).length} Tagebuch-Tage</p>
    <button class="btn wide" id="exp">Backup erstellen</button><p class="small">Im Teilen-Menü „In Dateien sichern“ → iCloud Drive wählen.</p></div>
   <div class="card"><h3>Backup wiederherstellen</h3><p class="small">Ersetzt die Daten auf diesem Gerät durch die Datei.</p><label class="btn sec wide" style="display:flex;justify-content:center;align-items:center">Backup-Datei wählen<input type="file" accept=".json,application/json" id="imp" hidden></label></div>
   <div class="card"><h3>Hinweise</h3><ul class="small"><li>Öffne FitPlan immer über das Symbol auf dem Home-Bildschirm. Safari und die Home-Bildschirm-App haben getrennte Speicher.</li><li>Die App funktioniert offline, auch im Studio ohne Empfang.</li><li>Speicher: <span id="pers">wird geprüft …</span></li></ul></div>
