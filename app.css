@@ -1,6 +1,6 @@
-:root{--bg:#f2f2f7;--card:#fff;--ink:#111827;--mute:#6b7280;--line:#e5e7eb;--navy:#1e3a5f;--acc:#e07b24;--ok:#2e9d5b;--soft:#eef2f7;--danger:#c0392b;
+:root{--prot:#2563eb;--carb:#d9480f;--fat:#2b8a3e;--bg:#f2f2f7;--card:#fff;--ink:#111827;--mute:#6b7280;--line:#e5e7eb;--navy:#1e3a5f;--acc:#e07b24;--ok:#2e9d5b;--soft:#eef2f7;--danger:#c0392b;
  --safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px)}
-@media(prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--ink:#f3f4f6;--mute:#9ca3af;--line:#2c2c2e;--navy:#8fb3dc;--soft:#2c2c2e}}
+@media(prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--ink:#f3f4f6;--mute:#9ca3af;--line:#2c2c2e;--navy:#8fb3dc;--soft:#2c2c2e;--prot:#60a5fa;--carb:#ffa94d;--fat:#69db7c}}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
 body{padding:calc(var(--safe-t) + 8px) 0 calc(76px + var(--safe-b));overflow-x:hidden}
@@ -95,3 +95,5 @@ table.hist td:last-child{text-align:right;white-space:nowrap}
 .chart svg{width:100%;height:140px;display:block}
 .empty{color:var(--mute);text-align:center;padding:24px 8px}
 details summary{cursor:pointer;color:var(--navy);font-weight:600;font-size:15px;padding:4px 0}
+.lastbox{display:flex;justify-content:space-between;align-items:baseline;gap:8px;background:var(--soft);border-radius:10px;padding:8px 10px;margin:6px 0}
+.lastbox b{font-size:17px;text-align:right}

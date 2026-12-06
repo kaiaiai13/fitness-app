@@ -1,6 +1,6 @@
 /* FitPlan – Training & Mealprep. Alle Daten bleiben auf dem Gerät (IndexedDB). */
 "use strict";
-const VERSION = "1.0.0";
+const VERSION = "1.1.0";
 
 /* ---------- Speicher (IndexedDB, Fallback localStorage) ---------- */
 const Store = {
@@ -35,7 +35,7 @@ const Store = {
   clear() { if (!this.db) { Object.keys(localStorage).filter(k => k.startsWith("fp:")).forEach(k => localStorage.removeItem(k)); return Promise.resolve(); }
     return new Promise((res) => { const tx = this.db.transaction("kv", "readwrite"); tx.objectStore("kv").clear(); tx.oncomplete = res; }); }
 };
-const DEFAULTS = { customEx: {}, hiddenEx: [], customRecipes: {}, hiddenRecipes: [], customFoods: {}, logs: [], workouts: {}, lastPicks: {}, shop: {}, portions: {}, meta: {} };
+const DEFAULTS = { customEx: {}, hiddenEx: [], customRecipes: {}, hiddenRecipes: [], customFoods: {}, logs: [], workouts: {}, lastPicks: {}, selection: {}, shop: {}, portions: {}, meta: {} };
 const KEYS = Object.keys(DEFAULTS);
 let S = JSON.parse(JSON.stringify(DEFAULTS));
 function save(k) { return Store.set(k, S[k]); }
@@ -78,31 +78,42 @@ function figHtml(e) {
   return FIGS[e.fig] || `<div class="empty">Kein Bild</div>`;
 }
 function candidates(plan, slot, used) {
-  return allEx().filter((e) => e.cats && e.cats.some((c) => slot.cats.includes(c)) && (e.eq === "beide" || e.eq === plan.eq) && !used.has(e.id) && !(slot.keep && e.eq !== plan.eq));
+  return allEx().filter((e) => e.cats && e.cats.some((c) => slot.cats.includes(c)) && (e.eq === "beide" || e.eq === plan.eq) && !used.has(e.id));
 }
-function pickFor(plan, si, used) {
-  const slot = plan.slots[si], c = candidates(plan, slot, used);
-  if (!c.length) return null;
-  const last = S.lastPicks[plan.id] || [], lastHere = last[si];
-  const w = c.map((e) => {
-    let x = 1;
-    if (e.id === lastHere) x = slot.keep ? 3 : 0.15; else if (last.includes(e.id)) x = 0.4;
-    if (e.fav) x *= 2;
-    return x;
-  });
-  let r = Math.random() * w.reduce((a, b) => a + b, 0);
-  for (let i = 0; i < c.length; i++) { r -= w[i]; if (r <= 0) return c[i].id; }
-  return c[c.length - 1].id;
+// Standard-Auswahl = Trainingsplan aus den PDFs. Danach gilt immer die zuletzt gespeicherte Auswahl.
+const DEFAULT_SEL = {
+  push: ["bank_lh", "schraeg_kh", "schulter_kh", "seitheben", "trizeps_kabel", "ueberkopf_trizeps", "cable_crunch"],
+  pull: ["klimmzug", "rudern_brust", "kabelrudern", "facepull", "curl", "hammercurl", "pallof"],
+  beine: ["kniebeuge", "rdl", "beinpresse", "beinbeuger", "wadenheben", "beinheben"],
+  gk: ["bss_kh", "hipthrust", "bank_kh", "latzug_eng", "rudern_einarm", "seitheben", "kabelcurl", "abwheel"],
+  hotel: ["bss_kg", "huefte_einbein", "liegestuetz", "band_rudern", "band_latzug", "pike", "band_curl", "plank"],
+};
+function selectionOf(plan) {
+  let sel = S.selection[plan.id];
+  if (!sel) {
+    const w = S.workouts[plan.id];
+    sel = w && w.items && w.items.length ? plan.slots.map((s, i) => (w.items.find((x) => x.si === i) || {}).ex || DEFAULT_SEL[plan.id][i]) : DEFAULT_SEL[plan.id].slice();
+    S.selection[plan.id] = sel; save("selection");
+  }
+  return sel;
 }
 function schemeOf(plan, si, e) { return (e && e.scheme) || plan.slots[si].scheme; }
 function setsCount(sch) { const m = /^(\d+)/.exec(sch || ""); return m ? Math.min(+m[1], 8) : 3; }
 function newItem(plan, si, exId) { const e = exById(exId); return { si, ex: exId, sets: Array.from({ length: setsCount(schemeOf(plan, si, e)) }, () => ({ kg: "", reps: "", done: false })) }; }
-function generate(plan) {
-  const used = new Set(), items = [];
-  plan.slots.forEach((s, i) => { const id = pickFor(plan, i, used); if (id) { used.add(id); items.push(newItem(plan, i, id)); } });
-  S.workouts[plan.id] = { date: today(), items };
+function startWorkout(plan) {
+  const sel = selectionOf(plan);
+  S.workouts[plan.id] = { date: today(), items: plan.slots.map((s, i) => sel[i] && exById(sel[i]) ? newItem(plan, i, sel[i]) : null).filter(Boolean) };
   save("workouts");
 }
+function entriesOf(plan, w) {
+  const out = [];
+  for (const it of w.items) {
+    const sets = it.sets.filter((s) => s.done || s.reps).map((s) => ({ kg: num(s.kg) || 0, reps: num(s.reps) || 0 })).filter((s) => s.reps > 0);
+    if (sets.length) out.push({ id: uid(), date: w.date, plan: plan.id, ex: it.ex, sets });
+  }
+  return out;
+}
+function stopTimer() { clearInterval(timerInt); const t = $(".timer"); if (t) t.remove(); }
 function lastLog(exId) { for (let i = S.logs.length - 1; i >= 0; i--) if (S.logs[i].ex === exId) return S.logs[i]; return null; }
 function logsOf(exId) { return S.logs.filter((l) => l.ex === exId); }
 function setsText(l) {
@@ -193,7 +204,7 @@ function backupBanner() {
 /* ---------- Ansicht: Training ---------- */
 function vTraining(app) {
   const w = S.workouts;
-  app.innerHTML = `<h1>Training</h1><p class="sub">Wähle deinen Plan. Die App stellt die Übungen für heute zusammen.</p>${backupBanner()}
+  app.innerHTML = `<h1>Training</h1><p class="sub">Wähle deinen Plan. Deine Übungsauswahl bleibt gleich, bis du sie änderst.</p>${backupBanner()}
   <div class="plans">${PLANS.map((p) => { const cur = w[p.id] && !w[p.id].done ? `Läuft seit ${fmtDate(w[p.id].date)}` : "Training starten";
     return `<a class="plan" href="#plan:${p.id}"><b>${esc(p.name)}</b><span class="sub">${esc(p.sub)}</span><span class="tag">${cur}</span></a>`; }).join("")}</div>
   <h2>Übungen</h2><div class="list">${PLANS.map((p) => `<a class="row chev" href="#bib:${p.id}"><span class="grow">Alle ${esc(p.name)}-Übungen</span><span class="small">${planPool(p).length}</span></a>`).join("")}</div>
@@ -216,16 +227,16 @@ function startTimer(sec) {
 function vPlan(app, pid) {
   const plan = planById(pid); if (!plan) return vTraining(app);
   let w = S.workouts[pid];
-  if (!w || w.done) { generate(plan); w = S.workouts[pid]; }
+  if (w && !w.done && w.date !== today()) { const old = entriesOf(plan, w); if (old.length) { S.logs.push(...old); save("logs"); toast(`Training vom ${fmtDate(w.date)} automatisch gespeichert`); } w.done = true; }
+  if (!w || w.done) { startWorkout(plan); w = S.workouts[pid]; }
   const doneSets = w.items.reduce((a, it) => a + it.sets.filter((s) => s.done).length, 0);
   app.innerHTML = `<a class="back" href="#training">‹ Training</a><h1>${esc(plan.name)}</h1><p class="sub">${esc(plan.sub)} · ${fmtDate(w.date)}</p>
-   <div class="btns"><button class="btn sec small" id="reroll">Alles neu würfeln</button><a class="btn sec small" href="#bib:${pid}" style="text-decoration:none">Alle Übungen</a></div>
+   <div class="btns"><a class="btn sec small" href="#bib:${pid}" style="text-decoration:none">Alle Übungen</a></div>
    <div id="items"></div>
    <button class="btn acc wide" id="finish" style="margin-top:12px">Training abschließen${doneSets ? ` (${doneSets} Sätze)` : ""}</button>
    <p class="small" style="text-align:center">Gewichte werden sofort gespeichert. Abschließen übernimmt sie in den Verlauf.</p>`;
   const box = $("#items", app);
   w.items.forEach((it, idx) => box.appendChild(itemCard(plan, w, it, idx)));
-  $("#reroll", app).onclick = () => confirmBox("Alle Übungen neu auswählen? Bereits eingetragene Sätze von heute gehen verloren.", "Neu würfeln", () => { generate(plan); route(); });
   $("#finish", app).onclick = () => finishWorkout(plan, w);
 }
 function itemCard(plan, w, it, idx) {
@@ -237,12 +248,12 @@ function itemCard(plan, w, it, idx) {
   c.innerHTML = `<div class="exhead"><span class="num">${idx + 1}</span><h3 class="grow">${esc(e ? e.name : "Übung gelöscht")}</h3></div>
    <div class="scheme">${esc(sch)}</div>
    <div class="fig">${figHtml(e)}</div>
-   ${l ? `<div class="last">Letztes Mal (${fmtDate(l.date)}): ${esc(setsText(l))}</div>` : `<div class="last">Noch keine Einträge für diese Übung.</div>`}
+   ${l ? `<div class="lastbox"><span class="small">Letztes Mal · ${fmtDate(l.date)}</span><b>${esc(setsText(l))}</b></div>` : `<div class="last">Noch keine Einträge für diese Übung.</div>`}
    ${progressHint(e, sch, l)}
    ${e && e.tips && e.tips.length ? `<details><summary>So geht's</summary><ul>${e.tips.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></details>` : ""}
    <div class="sets"><span class="h">Satz</span><span class="h">kg</span><span class="h">Wdh.</span><span></span>
    ${it.sets.map((s, i) => `<span class="n">${i + 1}</span><input inputmode="decimal" data-i="${i}" data-k="kg" value="${esc(s.kg)}" placeholder="${esc(ph(i, "kg"))}"><input inputmode="numeric" data-i="${i}" data-k="reps" value="${esc(s.reps)}" placeholder="${esc(ph(i, "reps"))}"><button class="chk ${s.done ? "on" : ""}" data-done="${i}" aria-label="Satz erledigt">✓</button>`).join("")}</div>
-   <div class="btns"><button class="btn sec small" data-a="add">+ Satz</button><button class="btn sec small" data-a="swap">Tauschen</button><button class="btn sec small" data-a="pick">Andere wählen</button><a class="btn sec small" href="#ex:${esc(it.ex)}" style="text-decoration:none">Verlauf</a></div>`;
+   <div class="btns"><button class="btn sec small" data-a="add">+ Satz</button><button class="btn sec small" data-a="pick">Übung ändern</button><a class="btn sec small" href="#ex:${esc(it.ex)}" style="text-decoration:none">Verlauf</a></div>`;
   $$("input", c).forEach((inp) => inp.addEventListener("change", () => { it.sets[+inp.dataset.i][inp.dataset.k] = inp.value.trim(); save("workouts"); }));
   $$("[data-done]", c).forEach((b) => b.onclick = () => {
     const i = +b.dataset.done, s = it.sets[i];
@@ -252,28 +263,24 @@ function itemCard(plan, w, it, idx) {
     if (s.done) startTimer(/^4/.test(sch) ? 150 : /1[25]|20/.test(sch) ? 75 : 120);
   });
   $("[data-a=add]", c).onclick = () => { const p = it.sets[it.sets.length - 1] || {}; it.sets.push({ kg: p.kg || "", reps: "", done: false }); save("workouts"); c.replaceWith(itemCard(plan, w, it, idx)); };
-  $("[data-a=swap]", c).onclick = () => {
-    const used = new Set(w.items.map((x) => x.ex)); const id = pickFor(plan, it.si, used);
-    if (!id) return toast("Keine weitere passende Übung vorhanden.");
-    Object.assign(it, newItem(plan, it.si, id)); save("workouts"); c.replaceWith(itemCard(plan, w, it, idx));
-  };
   $("[data-a=pick]", c).onclick = () => {
     const used = new Set(w.items.map((x) => x.ex)); used.delete(it.ex);
-    const list = candidates(plan, plan.slots[it.si], used);
-    sheet(`<h2 style="margin-top:0">Übung wählen</h2><div class="list">${list.map((x) => `<a class="row" data-id="${esc(x.id)}"><span class="thumb">${figHtml(x)}</span><span class="grow">${esc(x.name)}</span></a>`).join("")}</div><button class="btn sec wide" data-close>Abbrechen</button>`,
-      (m) => $$("[data-id]", m).forEach((a) => a.onclick = () => { Object.assign(it, newItem(plan, it.si, a.dataset.id)); save("workouts"); m.remove(); c.replaceWith(itemCard(plan, w, it, idx)); }));
+    const fit = candidates(plan, plan.slots[it.si], used), fitIds = new Set(fit.map((x) => x.id));
+    const rest = allEx().filter((x) => !fitIds.has(x.id) && !used.has(x.id) && (x.eq === "beide" || x.eq === plan.eq));
+    const rowsOf = (xs) => xs.map((x) => { const l = lastLog(x.id); return `<a class="row" data-id="${esc(x.id)}"><span class="thumb">${figHtml(x)}</span><span class="grow">${esc(x.name)}${x.id === it.ex ? " ✓" : ""}${l ? `<br><span class="small">Zuletzt: ${esc(setsText(l))}</span>` : ""}</span></a>`; }).join("");
+    sheet(`<h2 style="margin-top:0">Übung ändern</h2><p class="small">Deine Wahl wird gespeichert und bleibt, bis du sie wieder änderst.</p><h3>Passt an diese Stelle</h3><div class="list">${rowsOf(fit)}</div>
+      <details><summary>Alle anderen Übungen</summary><div class="list">${rowsOf(rest)}</div></details><button class="btn sec wide" data-close style="margin-top:10px">Abbrechen</button>`,
+      (m) => $$("[data-id]", m).forEach((a) => a.onclick = () => {
+        const sel = selectionOf(plan); sel[it.si] = a.dataset.id; save("selection");
+        Object.assign(it, newItem(plan, it.si, a.dataset.id)); save("workouts"); m.remove(); c.replaceWith(itemCard(plan, w, it, idx)); toast("Auswahl gespeichert"); }));
   };
   return c;
 }
 function finishWorkout(plan, w) {
-  const entries = [];
-  for (const it of w.items) {
-    const sets = it.sets.filter((s) => s.done || s.reps).map((s) => ({ kg: num(s.kg) || 0, reps: num(s.reps) || 0 })).filter((s) => s.reps > 0);
-    if (sets.length) entries.push({ id: uid(), date: today(), plan: plan.id, ex: it.ex, sets });
-  }
+  const entries = entriesOf(plan, w);
   const doIt = () => {
-    S.logs.push(...entries); S.lastPicks[plan.id] = plan.slots.map((s, i) => (w.items.find((x) => x.si === i) || {}).ex || null);
-    w.done = true; Promise.all([save("logs"), save("lastPicks"), save("workouts")]).then(() => { toast(`Gespeichert: ${entries.length} Übungen`); go("verlauf"); });
+    S.logs.push(...entries); stopTimer();
+    w.done = true; Promise.all([save("logs"), save("workouts")]).then(() => { toast(`Gespeichert: ${entries.length} Übungen`); go("verlauf"); });
   };
   if (!entries.length) return confirmBox("Du hast noch keine Wiederholungen eingetragen. Trotzdem abschließen?", "Abschließen", doIt);
   doIt();
@@ -283,7 +290,7 @@ function finishWorkout(plan, w) {
 function vBib(app, pid) {
   const plan = planById(pid); if (!plan) return vTraining(app);
   const pool = planPool(plan), cats = [...new Set(plan.slots.flatMap((s) => s.cats))];
-  app.innerHTML = `<a class="back" href="#plan:${pid}">‹ ${esc(plan.name)}</a><h1>${esc(plan.name)}-Übungen</h1><p class="sub">${pool.length} Übungen. Aus diesen wählt die App zufällig, passend zu jeder Position im Plan.</p>
+  app.innerHTML = `<a class="back" href="#plan:${pid}">‹ ${esc(plan.name)}</a><h1>${esc(plan.name)}-Übungen</h1><p class="sub">${pool.length} Übungen. Im Training tauschst du eine Übung über „Übung ändern“ aus.</p>
   ${cats.map((c) => { const xs = pool.filter((e) => e.cats.includes(c)); return xs.length ? `<h2>${esc(CATS[c] || c)}</h2><div class="list">${xs.map((e) => `<a class="row chev" href="#ex:${esc(e.id)}"><span class="thumb">${figHtml(e)}</span><span class="grow">${esc(e.name)}${e.fav ? " ★" : ""}${S.customEx[e.id] && !EXERCISES.find((b) => b.id === e.id) ? ' <span class="pill">eigene</span>' : ""}</span></a>`).join("")}</div>` : ""; }).join("")}
   <div class="btns"><a class="btn wide" href="#exedit:neu" style="text-decoration:none;text-align:center">+ Eigene Übung hinzufügen</a></div>`;
 }
@@ -295,7 +302,7 @@ function vEx(app, id) {
   <p>${(e.cats || []).map((c) => `<span class="pill">${esc(CATS[c] || c)}</span>`).join("")}<span class="pill">${e.eq === "hotel" ? "Hotel" : e.eq === "beide" ? "Studio & Hotel" : "Studio"}</span></p>
   <div class="fig">${figHtml(e)}</div>
   ${e.tips && e.tips.length ? `<ul>${e.tips.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}
-  <div class="btns"><button class="btn sec small" id="fav">${e.fav ? "★ Favorit" : "☆ Als Favorit (öfter auswählen)"}</button><a class="btn sec small" href="#exedit:${esc(id)}" style="text-decoration:none">Bearbeiten</a></div>
+  <div class="btns"><button class="btn sec small" id="fav">${e.fav ? "★ Favorit" : "☆ Als Favorit"}</button><a class="btn sec small" href="#exedit:${esc(id)}" style="text-decoration:none">Bearbeiten</a></div>
   <h2>Verlauf</h2>
   ${pts.length > 1 ? `<div class="card chart">${chart(pts)}<p class="small">Geschätzte Maximalkraft (kg) aus deinem besten Satz pro Training.</p></div>` : ""}
   ${logs.length ? `<div class="card"><table class="hist">${logs.map((l) => `<tr><td>${fmtDate(l.date)}</td><td>${esc(setsText(l))}</td></tr>`).join("")}</table></div>` : `<p class="empty">Noch keine Einträge.</p>`}`;
@@ -392,8 +399,8 @@ function vRecipe(app, id) {
     const f = n / (r.portions || 1), nu = nutrition(r), p = nu.per;
     const kc = p.p * 4 + p.c * 4 + p.f * 9 || 1;
     $("#nut", app).innerHTML = `<div style="display:flex;justify-content:space-between;align-items:end;gap:8px"><div><div class="small">pro Portion</div><div class="kcal">${Math.round(p.k)} <span style="font-size:18px">kcal</span></div></div><div class="small" style="text-align:right">alle ${n} Portionen<br><b>${Math.round(p.k * n)} kcal · ${Math.round(p.p * n)} g Eiweiß</b></div></div>
-     <div class="bar"><span style="width:${p.p * 4 / kc * 100}%;background:#1e3a5f"></span><span style="width:${p.c * 4 / kc * 100}%;background:#e07b24"></span><span style="width:${p.f * 9 / kc * 100}%;background:#2e9d5b"></span></div>
-     <div class="nutri"><div><b style="color:#1e3a5f">${Math.round(p.p)} g</b><span>Eiweiß</span></div><div><b style="color:#e07b24">${Math.round(p.c)} g</b><span>Kohlenhydr.</span></div><div><b style="color:#2e9d5b">${Math.round(p.f)} g</b><span>Fett</span></div><div><b>${Math.round(p.fi)} g</b><span>Ballaststoffe</span></div></div>
+     <div class="bar"><span style="width:${p.p * 4 / kc * 100}%;background:var(--prot)"></span><span style="width:${p.c * 4 / kc * 100}%;background:var(--carb)"></span><span style="width:${p.f * 9 / kc * 100}%;background:var(--fat)"></span></div>
+     <div class="nutri"><div><b style="color:var(--prot)">${Math.round(p.p)} g</b><span>Eiweiß</span></div><div><b style="color:var(--carb)">${Math.round(p.c)} g</b><span>Kohlenhydr.</span></div><div><b style="color:var(--fat)">${Math.round(p.f)} g</b><span>Fett</span></div><div><b>${Math.round(p.fi)} g</b><span>Ballaststoffe</span></div></div>
      <p class="small">${nu.manual ? "Von dir eingetragene Werte." : "Berechnet aus den Zutaten, gerundete Durchschnittswerte."}${nu.missing.length ? ` Ohne Nährwerte: ${esc(nu.missing.join(", "))}.` : ""}</p>`;
     const main = r.ing.filter((i) => !i.v), pantry = r.ing.filter((i) => i.v);
     const row = (i, k) => `<label><input type="checkbox" data-k="${k}" ${chk[k] ? "checked" : ""}><span class="${chk[k] ? "got" : ""}"><span class="q">${fmtQty(i.q * f, i.u)}</span> ${esc(i.n)}${i.note ? `<br><span class="small">${esc(i.note)}</span>` : ""}</span></label>`;
