@@ -1,6 +1,6 @@
 /* FitPlan – Training & Mealprep. Alle Daten bleiben auf dem Gerät (IndexedDB). */
 "use strict";
-const VERSION = "1.2.0";
+const VERSION = "1.2.1";
 
 /* ---------- Speicher (IndexedDB, Fallback localStorage) ---------- */
 const Store = {
@@ -521,7 +521,9 @@ function importBackup(file) {
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   window.addEventListener("hashchange", route); route();
   if ("serviceWorker" in navigator && location.protocol === "https:") {
-    navigator.serviceWorker.register("sw.js").then((reg) => {
+    let reloaded = false, hadCtrl = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadCtrl && !reloaded) { reloaded = true; location.reload(); } });
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((reg) => { reg.update().catch(() => {});
       reg.addEventListener("updatefound", () => { const nw = reg.installing; nw && nw.addEventListener("statechange", () => {
         if (nw.state === "installed" && navigator.serviceWorker.controller) { const b = document.createElement("div"); b.className = "toast"; b.innerHTML = 'Neue Version da. <u>Jetzt laden</u>'; b.onclick = () => location.reload(); document.body.appendChild(b); } }); });
     }).catch(() => {});
