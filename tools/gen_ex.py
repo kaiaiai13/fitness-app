@@ -1,6 +1,8 @@
-import sys, json; sys.path.insert(0,'.')
-import extra, svgrender as r
+import sys, json; sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__)))
+import extra, extra2, svgrender as r
 from exdata import X, PLANS
+import kai_liste
+kai_liste.apply()
 figs={}
 for e in X:
     if e["fig"] not in figs: figs[e["fig"]]=r.svg(e["fig"])

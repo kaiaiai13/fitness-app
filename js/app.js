@@ -1,6 +1,6 @@
 /* FitPlan – Training & Mealprep. Alle Daten bleiben auf dem Gerät (IndexedDB). */
 "use strict";
-const VERSION = "1.2.1";
+const VERSION = "1.3.0";
 
 /* ---------- Speicher (IndexedDB, Fallback localStorage) ---------- */
 const Store = {
@@ -61,8 +61,8 @@ function confirmBox(text, okLabel, onOk, danger) {
 }
 
 /* ---------- Übungen ---------- */
-const CATS = { brust: "Brust – Drücken", brust2: "Brust – Ergänzung", schulter: "Schulter – Drücken", seite: "Seitliche Schulter", hinten: "Hintere Schulter", trizeps: "Trizeps",
-  vertikal: "Rücken – Klimmzug/Latzug", horizontal: "Rücken – Rudern", bizeps: "Bizeps", knie: "Beine – Kniebeuge", huefte: "Beine – Hüfte/Po", einbeinig: "Beine – einbeinig",
+const CATS = { brust: "Brust – Drücken", brust2: "Brust – Ergänzung", schulter: "Schulter – Drücken", seite: "Schulter – Isolation", hinten: "Hintere Schulter", trizeps: "Trizeps",
+  vertikal: "Rücken – Klimmzug/Latzug", horizontal: "Rücken – Rudern", rueckenunten: "Rücken – Kreuzheben/unterer Rücken", trapez: "Trapez/Nacken", bizeps: "Bizeps", knie: "Beine – Kniebeuge", huefte: "Beine – Hüfte/Po", einbeinig: "Beine – einbeinig",
   beiniso: "Beine – Maschine", waden: "Waden", bauch: "Bauch" };
 function allEx() {
   const hidden = new Set(S.hiddenEx), map = {};
@@ -189,6 +189,7 @@ function route() {
   curTab = tabOf[view] || "training";
   $$("nav.tabs a").forEach((a) => a.classList.toggle("on", a.dataset.tab === curTab));
   const fn = { training: vTraining, plan: vPlan, bib: vBib, ex: vEx, exedit: vExEdit, rezepte: vRecipes, r: vRecipe, redit: vRecipeEdit, verlauf: vHistory, mehr: vMore, tagebuch: vDiary, ziele: vGoals }[view] || vTraining;
+  $$(".modal").forEach((m) => m.remove());
   const app = $("#app"); app.innerHTML = ""; fn(app, arg); window.scrollTo(0, 0);
 }
 const go = (h) => { if (location.hash === "#" + h) route(); else location.hash = h; };
@@ -246,7 +247,7 @@ function itemCard(plan, w, it, idx) {
   if (allDone) c.classList.add("done-card");
   const ph = (i, k) => { const s = l && l.sets[Math.min(i, l.sets.length - 1)]; return s ? s[k] : ""; };
   c.innerHTML = `<div class="exhead"><span class="num">${idx + 1}</span><h3 class="grow">${esc(e ? e.name : "Übung gelöscht")}</h3></div>
-   <div class="scheme">${esc(sch)}</div>
+   <div class="scheme">${esc(sch)}</div>${muscleLine(e)}
    <div class="fig">${figHtml(e)}</div>
    ${l ? `<div class="lastbox"><span class="small">Letztes Mal · ${fmtDate(l.date)}</span><b>${esc(setsText(l))}</b></div>` : `<div class="last">Noch keine Einträge für diese Übung.</div>`}
    ${progressHint(e, sch, l)}
@@ -268,11 +269,12 @@ function itemCard(plan, w, it, idx) {
     const fit = candidates(plan, plan.slots[it.si], used), fitIds = new Set(fit.map((x) => x.id));
     const rest = allEx().filter((x) => !fitIds.has(x.id) && !used.has(x.id) && (x.eq === "beide" || x.eq === plan.eq));
     const rowsOf = (xs) => xs.map((x) => { const l = lastLog(x.id); return `<a class="row" data-id="${esc(x.id)}"><span class="thumb">${figHtml(x)}</span><span class="grow">${esc(x.name)}${x.id === it.ex ? " ✓" : ""}${l ? `<br><span class="small">Zuletzt: ${esc(setsText(l))}</span>` : ""}</span></a>`; }).join("");
-    sheet(`<h2 style="margin-top:0">Übung ändern</h2><p class="small">Deine Wahl wird gespeichert und bleibt, bis du sie wieder änderst.</p><h3>Passt an diese Stelle</h3><div class="list">${rowsOf(fit)}</div>
+    sheet(`<h2 style="margin-top:0">Übung ändern</h2><p class="small">Deine Wahl wird gespeichert und bleibt, bis du sie wieder änderst.</p><input type="search" id="exq" placeholder="Übung suchen" style="margin-bottom:8px"><h3>Passt an diese Stelle</h3><div class="list">${rowsOf(fit)}</div>
       <details><summary>Alle anderen Übungen</summary><div class="list">${rowsOf(rest)}</div></details><button class="btn sec wide" data-close style="margin-top:10px">Abbrechen</button>`,
-      (m) => $$("[data-id]", m).forEach((a) => a.onclick = () => {
+      (m) => { $("#exq", m).oninput = (ev) => { const q = ev.target.value.toLowerCase(); $$("[data-id]", m).forEach((a) => a.style.display = !q || a.textContent.toLowerCase().includes(q) ? "" : "none"); if (q) $("details", m).open = true; };
+        $$("[data-id]", m).forEach((a) => a.onclick = () => {
         const sel = selectionOf(plan); sel[it.si] = a.dataset.id; save("selection");
-        Object.assign(it, newItem(plan, it.si, a.dataset.id)); save("workouts"); m.remove(); c.replaceWith(itemCard(plan, w, it, idx)); toast("Auswahl gespeichert"); }));
+        Object.assign(it, newItem(plan, it.si, a.dataset.id)); save("workouts"); m.remove(); c.replaceWith(itemCard(plan, w, it, idx)); toast("Auswahl gespeichert"); }); });
   };
   return c;
 }
@@ -291,7 +293,7 @@ function vBib(app, pid) {
   const plan = planById(pid); if (!plan) return vTraining(app);
   const pool = planPool(plan), cats = [...new Set(plan.slots.flatMap((s) => s.cats))];
   app.innerHTML = `<a class="back" href="#plan:${pid}">‹ ${esc(plan.name)}</a><h1>${esc(plan.name)}-Übungen</h1><p class="sub">${pool.length} Übungen. Im Training tauschst du eine Übung über „Übung ändern“ aus.</p>
-  ${cats.map((c) => { const xs = pool.filter((e) => e.cats.includes(c)); return xs.length ? `<h2>${esc(CATS[c] || c)}</h2><div class="list">${xs.map((e) => `<a class="row chev" href="#ex:${esc(e.id)}"><span class="thumb">${figHtml(e)}</span><span class="grow">${esc(e.name)}${e.fav ? " ★" : ""}${S.customEx[e.id] && !EXERCISES.find((b) => b.id === e.id) ? ' <span class="pill">eigene</span>' : ""}</span></a>`).join("")}</div>` : ""; }).join("")}
+  ${cats.map((c) => { const xs = pool.filter((e) => e.cats.includes(c)); return xs.length ? `<h2>${esc(CATS[c] || c)}</h2><div class="list">${xs.map((e) => `<a class="row chev" href="#ex:${esc(e.id)}"><span class="thumb">${figHtml(e)}</span><span class="grow">${esc(e.name)}${e.fav ? " ★" : ""}${e.muscle ? `<br><span class="small">${esc(e.muscle)}</span>` : ""}${S.customEx[e.id] && !EXERCISES.find((b) => b.id === e.id) ? ' <span class="pill">eigene</span>' : ""}</span></a>`).join("")}</div>` : ""; }).join("")}
   <div class="btns"><a class="btn wide" href="#exedit:neu" style="text-decoration:none;text-align:center">+ Eigene Übung hinzufügen</a></div>`;
 }
 function vEx(app, id) {
@@ -300,7 +302,7 @@ function vEx(app, id) {
   const pts = logsOf(id).map((l) => ({ d: l.date, v: Math.max(...l.sets.map((s) => s.kg ? s.kg * (1 + s.reps / 30) : s.reps)) }));
   app.innerHTML = `<a class="back" href="javascript:history.back()">‹ Zurück</a><h1>${esc(e.name)}</h1>
   <p>${(e.cats || []).map((c) => `<span class="pill">${esc(CATS[c] || c)}</span>`).join("")}<span class="pill">${e.eq === "hotel" ? "Hotel" : e.eq === "beide" ? "Studio & Hotel" : "Studio"}</span></p>
-  <div class="fig">${figHtml(e)}</div>
+  ${muscleLine(e)}<div class="fig">${figHtml(e)}</div>
   ${e.tips && e.tips.length ? `<ul>${e.tips.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}
   <div class="btns"><button class="btn sec small" id="fav">${e.fav ? "★ Favorit" : "☆ Als Favorit"}</button><a class="btn sec small" href="#exedit:${esc(id)}" style="text-decoration:none">Bearbeiten</a></div>
   <h2>Verlauf</h2>
@@ -333,6 +335,8 @@ function vExEdit(app, id) {
   <label class="f">Name</label><input id="n" value="${esc(d.name)}" placeholder="z. B. Hackenschmidt-Kniebeuge">
   <label class="f">Wofür? (bestimmt, in welchen Plänen sie vorkommt)</label><div class="checks">${Object.entries(CATS).map(([k, v]) => `<label><input type="checkbox" value="${k}" ${d.cats.includes(k) ? "checked" : ""}>${esc(v)}</label>`).join("")}</div>
   <label class="f">Wo?</label><div class="seg" id="eq">${[["gym", "Studio"], ["hotel", "Hotel"], ["beide", "Beides"]].map(([k, v]) => `<button data-v="${k}" class="${d.eq === k ? "on" : ""}">${v}</button>`).join("")}</div>
+  <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px"><div><label class="f">Hauptmuskel</label><input id="mus" value="${esc(d.muscle || "")}" placeholder="z. B. Brust"></div><div><label class="f">Equipment</label><input id="equ" value="${esc(d.equip || "")}" placeholder="z. B. Kurzhanteln"></div></div>
+  <label class="f">Hilfsmuskeln (optional)</label><input id="hlp" value="${esc(d.help || "")}">
   <label class="f">Sätze × Wiederholungen (optional, sonst vom Plan)</label><input id="sch" value="${esc(d.scheme || "")}" placeholder="z. B. 3 × 10–12">
   <label class="f">Tipps zur Ausführung (eine Zeile pro Tipp)</label><textarea id="tips">${esc((d.tips || []).join("\n"))}</textarea>
   <label class="f">Bild</label><div class="fig" id="prev">${figHtml(d)}</div>
@@ -345,7 +349,7 @@ function vExEdit(app, id) {
   $("#photo", app).onchange = async (ev) => { const f = ev.target.files[0]; if (!f) return; try { d.photo = await resizeImage(f); $("#prev", app).innerHTML = figHtml(d); } catch (e) { toast("Bild konnte nicht gelesen werden"); } };
   $("#save", app).onclick = () => {
     d.name = $("#n", app).value.trim(); d.cats = $$(".checks input:checked", app).map((x) => x.value);
-    d.scheme = $("#sch", app).value.trim() || null; d.tips = $("#tips", app).value.split("\n").map((t) => t.trim()).filter(Boolean);
+    d.scheme = $("#sch", app).value.trim() || null; d.muscle = $("#mus", app).value.trim() || null; d.equip = $("#equ", app).value.trim() || null; d.help = $("#hlp", app).value.trim() || null; d.tips = $("#tips", app).value.split("\n").map((t) => t.trim()).filter(Boolean);
     if (!d.name) return toast("Bitte einen Namen eingeben");
     if (!d.cats.length) return toast("Bitte mindestens eine Kategorie wählen");
     const nid = isNew ? "c_" + uid() : id; d.id = nid;
@@ -353,6 +357,10 @@ function vExEdit(app, id) {
   };
   if ($("#del", app)) $("#del", app).onclick = () => confirmBox(builtin ? "Übung ausblenden? Sie wird dann nicht mehr ausgewählt. Dein Verlauf bleibt erhalten." : "Übung löschen? Dein Verlauf bleibt erhalten.", builtin ? "Ausblenden" : "Löschen", () => {
     if (builtin) { S.hiddenEx.push(id); save("hiddenEx"); } else { delete S.customEx[id]; save("customEx"); } go("training"); }, true);
+}
+function muscleLine(e) {
+  if (!e || !(e.muscle || e.equip)) return "";
+  return `<div class="muscle">${e.muscle ? `<b>${esc(e.muscle)}</b>` : ""}${e.help ? ` · ${esc(e.help)}` : ""}${e.equip ? `<br><span>${esc(e.equip)}</span>` : ""}</div>`;
 }
 function figName(k) { const e = EXERCISES.find((x) => x.fig === k); return e ? e.name : k; }
 

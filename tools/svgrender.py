@@ -12,7 +12,7 @@ def prim_points(p):
     if k in ("pad","equip","equip_light","cable","band","plateline"): return [p[1],p[2]]
     if k in ("plate","roller","wheel"):
         (x,y),r=p[1],p[2]; return [(x-r,y-r),(x+r,y+r)]
-    if k in ("db","dot","bar","handle"):
+    if k in ("db","dot","bar","handle","arrow"):
         x,y=p[1]; return [(x-.08,y-.08),(x+.08,y+.08)]
     if k=="box":
         _,x,y,w,h=p; return [(x,y),(x+w,y+h)]
@@ -70,6 +70,9 @@ def svg(key, W=320, H=150):
                 x,y=T(p[1]); circ((x,y),.045*s,EQ); line((x-.35*s,y),(x+.35*s,y),EQ,.025*s)
             elif k=="handle":
                 x,y=T(p[1]); o.append(f'<rect x="{f(x-.08*s)}" y="{f(y)}" width="{f(.16*s)}" height="{f(.035*s)}" fill="{DARK}"/>')
+            elif k=="arrow":
+                x,y=T(p[1]); a=.07*s
+                o.append(f'<path d="M{f(x)} {f(y-a)}l{f(a*.7)} {f(a)}h{f(-a*1.4)}z" fill="#e07b24"/><line x1="{f(x)}" y1="{f(y)}" x2="{f(x)}" y2="{f(y+a*1.2)}" stroke="#e07b24" stroke-width="{f(max(1,.025*s))}"/>')
             elif k=="box":
                 _,x,y,w,h=p; a,b=T((x,y)),T((x+w,y+h))
                 o.append(f'<rect x="{f(a[0])}" y="{f(b[1])}" width="{f(b[0]-a[0])}" height="{f(a[1]-b[1])}" fill="#d8dde4"/>')

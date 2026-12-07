@@ -114,3 +114,4 @@ details summary{cursor:pointer;color:var(--navy);font-weight:600;font-size:15px;
 .meal{margin-top:16px}.mealh{display:flex;align-items:center;gap:8px}.mealh h3{flex:1}.mealh .btn{width:40px;padding:0;font-size:22px}
 .radio{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);flex:none}.radio.on{border:7px solid var(--acc)}
 nav.tabs a{font-size:10px}
+.muscle{font-size:14px;color:var(--mute);margin:4px 0}.muscle b{color:var(--ink);font-weight:600}.muscle span{font-size:13px}

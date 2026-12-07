@@ -1,5 +1,5 @@
-import sys; sys.path.insert(0,'.')
-import extra, svgrender as r, cairosvg
+import sys; sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__)))
+import extra, extra2, svgrender as r, cairosvg
 keys=sys.argv[1].split(",")
 parts=[]; 
 for i,k in enumerate(keys):

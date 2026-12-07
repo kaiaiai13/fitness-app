@@ -31,7 +31,7 @@ x("trizeps_kabel","Trizepsdrücken am Kabel",["trizeps"],"trizeps_kabel",["Seil 
 x("ueberkopf_trizeps","Überkopf-Trizepsstrecken am Kabel",["trizeps"],"ueberkopf_trizeps",["Rücken zum Kabelzug, Schrittstellung.","Oberarme neben dem Kopf fixieren.","Nach vorn oben strecken, bis die Arme gerade sind."])
 x("skullcrusher","French Press (SZ-Stange liegend)",["trizeps"],"skullcrusher",["Oberarme senkrecht halten, nur die Unterarme bewegen.","Stange Richtung Stirn oder knapp hinter den Kopf senken.","Ellbogen zeigen nach oben, nicht nach außen."])
 x("stuhldips","Dips am Stuhl",["trizeps"],"stuhldips",["Hände auf der Stuhlkante, Ellbogen zeigen nach hinten.","Bis etwa 90° im Ellbogen absenken.","Schwerer: Beine gestreckt."],eq="hotel")
-x("diamond","Enge Liegestütze",["trizeps"],"liegestuetz",["Hände enger als schulterbreit.","Ellbogen eng am Körper nach hinten führen.","Zu schwer: auf den Knien."],eq="hotel",scheme="3 × 8–15")
+x("diamond","Diamant-Liegestütze",["trizeps"],"liegestuetz",["Hände unter der Brust, Daumen und Zeigefinger bilden eine Raute.","Ellbogen eng am Körper nach hinten führen.","Zu schwer: auf den Knien."],eq="beide",scheme="3 × 8–15")
 # ---- Rücken ----
 x("klimmzug","Klimmzüge (ggf. assistiert)",["vertikal"],"klimmzug",["Griff etwas breiter als schulterbreit, aus dem ganzen Hang starten.","Brust zur Stange ziehen, bis das Kinn darüber ist.","Zu schwer: Gummiband oder Klimmzug-Maschine."])
 x("latzug_eng","Latzug enger Griff",["vertikal"],"latzug",["Oberschenkel unter dem Polster fixieren.","Griff zur oberen Brust ziehen, Ellbogen nach unten.","Oben Arme lang machen, Schultern nicht hochziehen."])
@@ -54,7 +54,7 @@ x("kniebeuge","Kniebeuge Langhantel",["knie"],"kniebeuge",["Stange auf dem obere
 x("goblet","Goblet Squat",["knie"],"goblet",["Kurzhantel senkrecht vor der Brust halten.","Tief absetzen, Ellbogen zwischen die Knie.","Oberkörper aufrecht, über die Fersen hochdrücken."])
 x("beinpresse","Beinpresse",["knie"],"beinpresse",["Füße schulterbreit mittig auf der Platte.","Absenken, bis die Knie etwa 90° gebeugt sind.","Oben die Knie nicht ganz durchdrücken."])
 x("rdl","Rumänisches Kreuzheben",["huefte"],"rdl",["Knie leicht gebeugt, Stange nah an den Beinen.","Hüfte nach hinten schieben bis zur Dehnung hinten im Oberschenkel.","Rücken gerade, über das Gesäß aufrichten."])
-x("kreuzheben","Kreuzheben",["huefte"],"kreuzheben",["Stange über der Fußmitte, Rücken gerade, Brust raus.","Mit den Beinen vom Boden drücken, Stange nah am Körper.","Oben Hüfte strecken, nicht nach hinten lehnen."])
+x("kreuzheben","Kreuzheben",["huefte","rueckenunten"],"kreuzheben",["Stange über der Fußmitte, Rücken gerade, Brust raus.","Mit den Beinen vom Boden drücken, Stange nah am Körper.","Oben Hüfte strecken, nicht nach hinten lehnen."])
 x("hipthrust","Hip Thrust",["huefte"],"hipthrust",["Oberer Rücken an der Bankkante, Stange mit Polster auf der Hüfte.","Hüfte hochdrücken, bis Oberkörper und Oberschenkel eine Linie bilden.","Oben Po fest anspannen."])
 x("bss_kh","Bulgarian Split Squat Kurzhantel",["einbeinig"],"bss_kh",["Hinterer Fuß auf der Bank, vorderer Fuß ein großer Schritt davor.","Senkrecht nach unten, bis das hintere Knie fast den Boden berührt.","Über die vordere Ferse hochdrücken."],scheme="3 × 8–10 je Seite")
 x("ausfallschritt","Ausfallschritte Kurzhantel",["einbeinig"],"ausfallschritt",["Großer Schritt nach vorn oder im Gehen.","Hinteres Knie Richtung Boden, Oberkörper aufrecht.","Über die vordere Ferse zurückdrücken."],scheme="3 × 10 je Seite")
@@ -66,8 +66,8 @@ x("bss_kg","Bulgarian Split Squat (Bett oder Stuhl)",["einbeinig"],"bss_kg",["La
 x("ausfallschritt_kg","Ausfallschritte ohne Gewicht",["einbeinig","knie"],"ausfallschritt_kg",["Abwechselnd große Schritte nach vorn.","Hinteres Knie fast bis zum Boden.","Schwerer: langsam oder mit Rucksack."],eq="hotel",scheme="3 × 12 je Seite")
 x("kniebeuge_kg","Kniebeuge mit Körpergewicht",["knie"],"kniebeuge_kg",["Füße schulterbreit, Arme nach vorn.","Tief absetzen, Fersen bleiben am Boden.","Schwerer: 3 s runter, unten 2 s halten."],eq="hotel",scheme="3 × 15–20")
 x("huefte_einbein","Einbeinige Hüftbrücke",["huefte"],"huefte_einbein",["Rücken am Boden, ein Fuß aufgestellt, das andere Bein gestreckt.","Hüfte hochdrücken, oben 2 s halten.","Schwerer: Schultern auf der Bettkante."],eq="hotel",scheme="3 × 12–15 je Seite")
-x("huefte_bruecke","Hüftbrücke beidbeinig, langsam",["huefte"],"huefte_einbein",["Rücken am Boden, beide Füße aufgestellt.","Hüfte hochdrücken, oben 3 s halten.","Schwerer: Rucksack auf die Hüfte."],eq="hotel",scheme="3 × 15–20")
-x("rdl_einbein","Rumänisches Kreuzheben einbeinig",["huefte"],"rdl",["Auf einem Bein stehen, Knie leicht gebeugt.","Oberkörper nach vorn, freies Bein nach hinten strecken.","Hüfte bleibt gerade. Schwerer: Rucksack in der Hand."],eq="hotel",scheme="3 × 10 je Seite")
+x("huefte_bruecke","Hüftbrücke beidbeinig, langsam",["huefte"],"glutebridge",["Rücken am Boden, beide Füße aufgestellt.","Hüfte hochdrücken, oben 3 s halten.","Schwerer: Rucksack auf die Hüfte."],eq="hotel",scheme="3 × 15–20")
+x("rdl_einbein","Rumänisches Kreuzheben einbeinig",["huefte"],"einbein_kh",["Auf einem Bein stehen, Knie leicht gebeugt.","Oberkörper nach vorn, freies Bein nach hinten strecken.","Hüfte bleibt gerade. Schwerer: Rucksack in der Hand."],eq="hotel",scheme="3 × 10 je Seite")
 x("liegestuetz_erhoeht","Liegestütze mit erhöhten Füßen",["brust"],"liegestuetz",["Füße auf Bett oder Stuhl, Hände auf den Griffen.","Körper bleibt eine Linie.","Betont die obere Brust."],eq="hotel",scheme="3 × 6–12")
 x("band_rudern_einarm","Einarmiges Rudern mit Band",["horizontal"],"band_rudern",["Band in der Tür auf Bauchhöhe befestigen.","Ellbogen nah am Körper nach hinten ziehen.","Oberkörper bleibt ruhig."],eq="hotel",scheme="3 × 12 je Seite")
 x("band_pulldown","Straight-Arm Pulldown mit Band",["vertikal"],"band_latzug",["Band oben in der Tür, Arme gestreckt.","Hände in einem Bogen zu den Oberschenkeln ziehen.","Lat anspannen, langsam zurück."],eq="hotel")
@@ -93,7 +93,7 @@ PLANS = [
  dict(id="pull", name="Pull", sub="Rücken, hintere Schulter, Bizeps", eq="gym", slots=[
    dict(cats=["vertikal"], scheme="4 × 6–10 · RIR 1–2", keep=True),
    dict(cats=["horizontal"], scheme="3 × 8–10 · RIR 1–2"),
-   dict(cats=["horizontal","vertikal"], scheme="3 × 10–12 · RIR 1"),
+   dict(cats=["horizontal","vertikal","rueckenunten","trapez"], scheme="3 × 10–12 · RIR 1"),
    dict(cats=["hinten"], scheme="3 × 12–15 · RIR 0–1"),
    dict(cats=["bizeps"], scheme="3 × 10–12 · RIR 0–1"),
    dict(cats=["bizeps"], scheme="2 × 10–12 · RIR 0–1"),
