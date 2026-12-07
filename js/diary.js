@@ -101,7 +101,7 @@ function recents() {
 }
 function addSheet(meal) {
   const items = searchItems();
-  const m = sheet(`<h2 style="margin-top:0">Was hast du gegessen?</h2><input type="search" id="sq" placeholder="Suchen, z. B. Skyr, Banane, Bowl" autocomplete="off"><div id="sr"></div>
+  const m = sheet(`<h2 style="margin-top:0">Was hast du gegessen?</h2><button class="btn wide" id="scan" style="margin-bottom:10px">▮▯▮▮ Strichcode scannen</button><input type="search" id="sq" placeholder="Suchen, z. B. Skyr, Banane, Bowl" autocomplete="off"><div id="sr"></div>
    <div class="btns"><button class="btn sec small" id="newfood">+ Neues Lebensmittel</button><button class="btn sec small" id="newdish">+ Neues Gericht aus Zutaten</button></div><button class="btn sec wide" data-close>Schließen</button>`);
   const draw = () => {
     const q = norm($("#sq", m).value.trim());
@@ -121,6 +121,7 @@ function addSheet(meal) {
   $("#sq", m).oninput = draw; draw(); setTimeout(() => $("#sq", m).focus(), 50);
   $("#newfood", m).onclick = () => { const name = $("#sq", m).value.trim(); m.remove(); newFoodSheet(name, (fk) => amountSheet({ type: "f", ref: fk, meal })); };
   $("#newdish", m).onclick = () => { m.remove(); go("redit:neu-tb"); };
+  $("#scan", m).onclick = () => { m.remove(); scanToDiary(meal); };
 }
 function amountSheet(o, existing) {
   const isR = o.type === "r", r = isR && recipeById(o.ref), f = !isR && food(o.ref);
@@ -155,16 +156,18 @@ function amountSheet(o, existing) {
   setTimeout(() => { const a = $("#am", m); a.focus(); a.select(); }, 50);
 }
 function editEntry(e) { if (e) amountSheet({ type: e.type, ref: e.ref, unit: e.unit, amount: e.amount, meal: e.meal }, e); }
-function newFoodSheet(name, done) {
+function newFoodSheet(name, done, pre) {
   sheet(`<h2 style="margin-top:0">Neues Lebensmittel</h2><p class="small">Die Werte pro 100 g stehen auf der Packung. Die App merkt sich das Lebensmittel.</p>
+   <button class="btn sec wide" id="lbl">▮▯▮▮ Strichcode scannen und Werte holen</button><div id="ai"></div>
    <label class="f">Name</label><input id="fn" value="${esc(name)}" placeholder="z. B. Proteinriegel Schoko">
-   <div class="nutri" style="text-align:left;margin-top:10px">${[["k", "kcal"], ["p", "Eiweiß g"], ["c", "Kohlenhydr. g"], ["f", "Fett g"]].map(([k, l]) => `<div><span>${l}</span><input inputmode="decimal" data-n="${k}"></div>`).join("")}</div>
+   <div class="nutri" style="text-align:left;margin-top:10px">${[["k", "kcal"], ["p", "Eiweiß g"], ["c", "Kohlenhydr. g"], ["f", "Fett g"], ["fi", "Ballastst. g"]].map(([k, l]) => `<div><span>${l}</span><input inputmode="decimal" data-n="${k}"></div>`).join("")}</div>
    <label class="f">Eine Portion/ein Stück wiegt (optional)</label><div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px"><input id="pg" inputmode="decimal" placeholder="Gramm, z. B. 60"><select id="pu"><option>Stk</option><option>Portion</option><option>Riegel</option><option>Scheibe</option><option>Becher</option><option>Glas</option><option>Packung</option></select></div>
    <div class="btns" style="margin-top:14px"><button class="btn wide" data-ok>Speichern</button><button class="btn sec wide" data-close>Abbrechen</button></div>`, (m) => {
+    $("#lbl", m).onclick = () => scanIntoForm(m); fillFoodForm(m, pre);
     $("[data-ok]", m).onclick = () => {
-      const f = { n: $("#fn", m).value.trim(), fi: 0 }; if (!f.n) return toast("Bitte einen Namen eingeben");
+      const f = { n: $("#fn", m).value.trim(), fi: 0 }; if (m.dataset.ml) f.ml = true; if (!f.n) return toast("Bitte einen Namen eingeben");
       $$("[data-n]", m).forEach((el) => f[el.dataset.n] = num(el.value) || 0); if (!f.k) return toast("Bitte mindestens kcal eintragen");
-      const pg = num($("#pg", m).value); if (pg) f.u = { [$("#pu", m).value]: pg };
+      const pg = num($("#pg", m).value); if (pg) f.u = { [$("#pu", m).value]: pg }; if (m.dataset.ean) f.ean = m.dataset.ean;
       const k = "c_" + uid(); S.customFoods[k] = f; save("customFoods").then(() => { m.remove(); toast("Lebensmittel gespeichert"); done(k); });
     };
   });

@@ -1,6 +1,6 @@
 /* FitPlan – Training & Mealprep. Alle Daten bleiben auf dem Gerät (IndexedDB). */
 "use strict";
-const VERSION = "1.3.0";
+const VERSION = "1.4.0";
 
 /* ---------- Speicher (IndexedDB, Fallback localStorage) ---------- */
 const Store = {

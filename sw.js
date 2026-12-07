@@ -1,7 +1,7 @@
 // Offline-Cache. Strategie: erst Netz (immer neueste Version), ohne Netz aus dem Cache.
 // Bei jeder Änderung an der App die Versionsnummer erhöhen.
-const CACHE = "fitplan-v1.3.0";
-const FILES = ["./", "index.html", "app.css", "manifest.webmanifest", "js/app.js", "js/diary.js", "js/data-training.js", "js/data-food.js", "js/data-recipes.js", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
+const CACHE = "fitplan-v1.4.0";
+const FILES = ["./", "index.html", "app.css", "manifest.webmanifest", "js/app.js", "js/diary.js", "js/scan.js", "js/data-training.js", "js/data-food.js", "js/data-recipes.js", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: "reload" }))))); self.skipWaiting(); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", (e) => {
