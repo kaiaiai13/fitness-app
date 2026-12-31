@@ -12,6 +12,9 @@ Offline nutzbare Web-App (PWA) fürs iPhone: Trainingspläne (Push, Pull, Beine,
 - `js/data-recipes.js` – die 10 Mealprep-Gerichte
 - `sw.js` – Offline-Cache. **Bei jeder Änderung `CACHE`-Version erhöhen**, sonst sieht das iPhone die neue Version nicht.
 
+## Übungen ergänzen
+Neue Übungen und die Zuordnung zu Muskelgruppen (`mg`) stehen in `tools/muskeln.py`, neue Figuren in `tools/extra3.py`.
+
 ## Übungen/Grafiken neu erzeugen
 `tools/` nutzt den Figuren-Generator aus dem Projektordner (`trainingsplan/generator`):
 `python3 tools/gen_ex.py js/data-training.js`
