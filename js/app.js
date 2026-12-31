@@ -1,6 +1,6 @@
 /* FitPlan – Training & Mealprep. Alle Daten bleiben auf dem Gerät (IndexedDB). */
 "use strict";
-const VERSION = "1.4.0";
+const VERSION = "1.5.0";
 
 /* ---------- Speicher (IndexedDB, Fallback localStorage) ---------- */
 const Store = {
@@ -69,6 +69,30 @@ function allEx() {
   for (const e of EXERCISES) if (!hidden.has(e.id)) map[e.id] = e;
   for (const id in S.customEx) if (!hidden.has(id)) map[id] = Object.assign({}, map[id] || {}, S.customEx[id]);
   return Object.values(map);
+}
+// Muskelgruppen für die Sortierung der Listen. Eigene Übungen ohne Angabe werden aus der Kategorie abgeleitet.
+const MG_LABEL = Object.fromEntries(MUSCLE_GROUPS.flatMap((g) => g.subs));
+const CAT_MG = { brust: "brust_m", brust2: "brust_m", schulter: "sch_v", seite: "sch_s", hinten: "sch_h", trizeps: "trizeps", vertikal: "lat", horizontal: "ruecken_o", rueckenunten: "ruecken_u", trapez: "trapez", bizeps: "bizeps", knie: "quad", huefte: "po", einbeinig: "einbeinig", beiniso: "quad", waden: "waden", bauch: "bauch_g" };
+const mgOf = (e) => MG_LABEL[e.mg] ? e.mg : CAT_MG[(e.cats || [])[0]] || "core";
+const byName = (a, b) => a.name.localeCompare(b.name, "de");
+const searchText = (e) => [e.name, MG_LABEL[mgOf(e)].split(" – ")[0], e.muscle, e.equip].filter(Boolean).join(" ").toLowerCase();
+// Gliedert Übungen in Bereich > Muskelgruppe > alphabetisch; leere Gruppen fallen weg.
+function groupByMuscle(xs) {
+  return MUSCLE_GROUPS.map((g) => ({ name: g.name, subs: g.subs.map(([k, label]) => ({ label, items: xs.filter((e) => mgOf(e) === k).sort(byName) })).filter((s) => s.items.length) })).filter((g) => g.subs.length);
+}
+function groupedHtml(xs, rowFn) {
+  return groupByMuscle(xs).map((g) => `<section data-g="${esc(g.name)}"><h2>${esc(g.name)}</h2>${g.subs.map((s) => `<div data-sub>${s.label === g.name ? "" : `<h3 class="mg">${esc(s.label)}</h3>`}<div class="list">${s.items.map(rowFn).join("")}</div></div>`).join("")}</section>`).join("");
+}
+// Suche und Bereichsfilter: blendet Zeilen ohne Treffer und leere Überschriften aus, gibt die Trefferzahl zurück.
+function filterGrouped(root, q, area) {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean); let n = 0;
+  $$("section[data-g]", root).forEach((sec) => {
+    const inArea = !area || sec.dataset.g === area; let any = false;
+    $$("[data-sub]", sec).forEach((sub) => { let hit = false;
+      $$("[data-s]", sub).forEach((a) => { const ok = inArea && words.every((w) => a.dataset.s.includes(w)); a.hidden = !ok; if (ok) { hit = true; n++; } });
+      sub.hidden = !hit; any = any || hit; });
+    sec.hidden = !any; });
+  return n;
 }
 const exById = (id) => allEx().find((e) => e.id === id) || EXERCISES.find((e) => e.id === id) || S.customEx[id];
 const planById = (id) => PLANS.find((p) => p.id === id);
@@ -208,7 +232,7 @@ function vTraining(app) {
   app.innerHTML = `<h1>Training</h1><p class="sub">Wähle deinen Plan. Deine Übungsauswahl bleibt gleich, bis du sie änderst.</p>${backupBanner()}
   <div class="plans">${PLANS.map((p) => { const cur = w[p.id] && !w[p.id].done ? `Läuft seit ${fmtDate(w[p.id].date)}` : "Training starten";
     return `<a class="plan" href="#plan:${p.id}"><b>${esc(p.name)}</b><span class="sub">${esc(p.sub)}</span><span class="tag">${cur}</span></a>`; }).join("")}</div>
-  <h2>Übungen</h2><div class="list">${PLANS.map((p) => `<a class="row chev" href="#bib:${p.id}"><span class="grow">Alle ${esc(p.name)}-Übungen</span><span class="small">${planPool(p).length}</span></a>`).join("")}</div>
+  <h2>Übungen</h2><div class="list"><a class="row chev" href="#bib:alle"><span class="grow"><b>Alle Übungen nach Muskelgruppe</b></span><span class="small">${allEx().length}</span></a>${PLANS.map((p) => `<a class="row chev" href="#bib:${p.id}"><span class="grow">Alle ${esc(p.name)}-Übungen</span><span class="small">${planPool(p).length}</span></a>`).join("")}</div>
   <div class="btns"><a class="btn sec" href="#exedit:neu" style="text-decoration:none">+ Eigene Übung</a></div>`;
 }
 function planPool(p) { const cats = new Set(p.slots.flatMap((s) => s.cats)); return allEx().filter((e) => e.cats && e.cats.some((c) => cats.has(c)) && (e.eq === "beide" || e.eq === p.eq)); }
@@ -268,10 +292,10 @@ function itemCard(plan, w, it, idx) {
     const used = new Set(w.items.map((x) => x.ex)); used.delete(it.ex);
     const fit = candidates(plan, plan.slots[it.si], used), fitIds = new Set(fit.map((x) => x.id));
     const rest = allEx().filter((x) => !fitIds.has(x.id) && !used.has(x.id) && (x.eq === "beide" || x.eq === plan.eq));
-    const rowsOf = (xs) => xs.map((x) => { const l = lastLog(x.id); return `<a class="row" data-id="${esc(x.id)}"><span class="thumb">${figHtml(x)}</span><span class="grow">${esc(x.name)}${x.id === it.ex ? " ✓" : ""}${l ? `<br><span class="small">Zuletzt: ${esc(setsText(l))}</span>` : ""}</span></a>`; }).join("");
-    sheet(`<h2 style="margin-top:0">Übung ändern</h2><p class="small">Deine Wahl wird gespeichert und bleibt, bis du sie wieder änderst.</p><input type="search" id="exq" placeholder="Übung suchen" style="margin-bottom:8px"><h3>Passt an diese Stelle</h3><div class="list">${rowsOf(fit)}</div>
-      <details><summary>Alle anderen Übungen</summary><div class="list">${rowsOf(rest)}</div></details><button class="btn sec wide" data-close style="margin-top:10px">Abbrechen</button>`,
-      (m) => { $("#exq", m).oninput = (ev) => { const q = ev.target.value.toLowerCase(); $$("[data-id]", m).forEach((a) => a.style.display = !q || a.textContent.toLowerCase().includes(q) ? "" : "none"); if (q) $("details", m).open = true; };
+    const rowsOf = (xs) => groupedHtml(xs, (x) => { const l = lastLog(x.id); return `<a class="row" data-id="${esc(x.id)}" data-s="${esc(searchText(x))}"><span class="thumb">${figHtml(x)}</span><span class="grow">${esc(x.name)}${x.id === it.ex ? " ✓" : ""}${l ? `<br><span class="small">Zuletzt: ${esc(setsText(l))}</span>` : ""}</span></a>`; });
+    sheet(`<h2 style="margin-top:0">Übung ändern</h2><p class="small">Deine Wahl wird gespeichert und bleibt, bis du sie wieder änderst.</p><input type="search" id="exq" placeholder="Übung suchen" style="margin-bottom:8px"><h3>Passt an diese Stelle</h3><div class="picker" id="fit">${rowsOf(fit)}</div>
+      <details><summary>Alle anderen Übungen</summary><div class="picker">${rowsOf(rest)}</div></details><button class="btn sec wide" data-close style="margin-top:10px">Abbrechen</button>`,
+      (m) => { $("#exq", m).oninput = (ev) => { const q = ev.target.value; filterGrouped(m, q); if (q) $("details", m).open = true; };
         $$("[data-id]", m).forEach((a) => a.onclick = () => {
         const sel = selectionOf(plan); sel[it.si] = a.dataset.id; save("selection");
         Object.assign(it, newItem(plan, it.si, a.dataset.id)); save("workouts"); m.remove(); c.replaceWith(itemCard(plan, w, it, idx)); toast("Auswahl gespeichert"); }); });
@@ -289,19 +313,30 @@ function finishWorkout(plan, w) {
 }
 
 /* ---------- Übungsbibliothek ---------- */
+const bibState = { pid: null, q: "", area: "" };
 function vBib(app, pid) {
-  const plan = planById(pid); if (!plan) return vTraining(app);
-  const pool = planPool(plan), cats = [...new Set(plan.slots.flatMap((s) => s.cats))];
-  app.innerHTML = `<a class="back" href="#plan:${pid}">‹ ${esc(plan.name)}</a><h1>${esc(plan.name)}-Übungen</h1><p class="sub">${pool.length} Übungen. Im Training tauschst du eine Übung über „Übung ändern“ aus.</p>
-  ${cats.map((c) => { const xs = pool.filter((e) => e.cats.includes(c)); return xs.length ? `<h2>${esc(CATS[c] || c)}</h2><div class="list">${xs.map((e) => `<a class="row chev" href="#ex:${esc(e.id)}"><span class="thumb">${figHtml(e)}</span><span class="grow">${esc(e.name)}${e.fav ? " ★" : ""}${e.muscle ? `<br><span class="small">${esc(e.muscle)}</span>` : ""}${S.customEx[e.id] && !EXERCISES.find((b) => b.id === e.id) ? ' <span class="pill">eigene</span>' : ""}</span></a>`).join("")}</div>` : ""; }).join("")}
+  const plan = planById(pid); if (!plan && pid !== "alle") return vTraining(app);
+  if (bibState.pid !== pid) Object.assign(bibState, { pid, q: "", area: "" });
+  const pool = plan ? planPool(plan) : allEx(), areas = groupByMuscle(pool).map((g) => g.name);
+  if (!areas.includes(bibState.area)) bibState.area = "";
+  const row = (e) => `<a class="row chev" href="#ex:${esc(e.id)}" data-s="${esc(searchText(e))}"><span class="thumb">${figHtml(e)}</span><span class="grow">${esc(e.name)}${e.fav ? " ★" : ""}${e.muscle ? `<br><span class="small">${esc(e.muscle)}</span>` : ""}${S.customEx[e.id] && !EXERCISES.find((b) => b.id === e.id) ? ' <span class="pill">eigene</span>' : ""}</span></a>`;
+  app.innerHTML = `<a class="back" href="${plan ? `#plan:${pid}` : "#training"}">‹ ${plan ? esc(plan.name) : "Training"}</a><h1>${plan ? `${esc(plan.name)}-Übungen` : "Alle Übungen"}</h1><p class="sub"><span id="bibn"></span> Übungen, nach Muskelgruppe sortiert. ${plan ? "Im Training tauschst du eine Übung über „Übung ändern“ aus." : ""}</p>
+  <input type="search" id="bibq" placeholder="Übung, Muskel oder Gerät suchen" aria-label="Übungen durchsuchen" value="${esc(bibState.q)}">
+  <div class="chips">${["", ...areas].map((a) => `<button data-area="${esc(a)}">${esc(a || "Alle")}</button>`).join("")}</div>
+  ${groupedHtml(pool, row)}<p class="empty" id="bib0" hidden>Keine Übung gefunden.</p>
   <div class="btns"><a class="btn wide" href="#exedit:neu" style="text-decoration:none;text-align:center">+ Eigene Übung hinzufügen</a></div>`;
+  const apply = () => { const n = filterGrouped(app, bibState.q, bibState.area); $("#bibn", app).textContent = n; $("#bib0", app).hidden = n > 0;
+    $$("[data-area]", app).forEach((b) => { const on = b.dataset.area === bibState.area; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }); };
+  $("#bibq", app).oninput = (ev) => { bibState.q = ev.target.value; apply(); };
+  $$("[data-area]", app).forEach((b) => b.onclick = () => { bibState.area = b.dataset.area; apply(); });
+  apply();
 }
 function vEx(app, id) {
   const e = exById(id); if (!e) return vTraining(app);
   const logs = logsOf(id).slice().reverse();
   const pts = logsOf(id).map((l) => ({ d: l.date, v: Math.max(...l.sets.map((s) => s.kg ? s.kg * (1 + s.reps / 30) : s.reps)) }));
   app.innerHTML = `<a class="back" href="javascript:history.back()">‹ Zurück</a><h1>${esc(e.name)}</h1>
-  <p>${(e.cats || []).map((c) => `<span class="pill">${esc(CATS[c] || c)}</span>`).join("")}<span class="pill">${e.eq === "hotel" ? "Hotel" : e.eq === "beide" ? "Studio & Hotel" : "Studio"}</span></p>
+  <p><span class="pill">${esc(MG_LABEL[mgOf(e)])}</span><span class="pill">${e.eq === "hotel" ? "Hotel" : e.eq === "beide" ? "Studio & Hotel" : "Studio"}</span></p>
   ${muscleLine(e)}<div class="fig">${figHtml(e)}</div>
   ${e.tips && e.tips.length ? `<ul>${e.tips.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}
   <div class="btns"><button class="btn sec small" id="fav">${e.fav ? "★ Favorit" : "☆ Als Favorit"}</button><a class="btn sec small" href="#exedit:${esc(id)}" style="text-decoration:none">Bearbeiten</a></div>
@@ -334,6 +369,7 @@ function vExEdit(app, id) {
   app.innerHTML = `<a class="back" href="javascript:history.back()">‹ Zurück</a><h1>${isNew ? "Neue Übung" : "Übung bearbeiten"}</h1>
   <label class="f">Name</label><input id="n" value="${esc(d.name)}" placeholder="z. B. Hackenschmidt-Kniebeuge">
   <label class="f">Wofür? (bestimmt, in welchen Plänen sie vorkommt)</label><div class="checks">${Object.entries(CATS).map(([k, v]) => `<label><input type="checkbox" value="${k}" ${d.cats.includes(k) ? "checked" : ""}>${esc(v)}</label>`).join("")}</div>
+  <label class="f">Muskelgruppe (bestimmt, wo sie in der Liste steht)</label><select id="mg"><option value="">Automatisch</option>${MUSCLE_GROUPS.map((g) => `<optgroup label="${esc(g.name)}">${g.subs.map(([k, v]) => `<option value="${k}" ${d.mg === k ? "selected" : ""}>${esc(v)}</option>`).join("")}</optgroup>`).join("")}</select>
   <label class="f">Wo?</label><div class="seg" id="eq">${[["gym", "Studio"], ["hotel", "Hotel"], ["beide", "Beides"]].map(([k, v]) => `<button data-v="${k}" class="${d.eq === k ? "on" : ""}">${v}</button>`).join("")}</div>
   <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px"><div><label class="f">Hauptmuskel</label><input id="mus" value="${esc(d.muscle || "")}" placeholder="z. B. Brust"></div><div><label class="f">Equipment</label><input id="equ" value="${esc(d.equip || "")}" placeholder="z. B. Kurzhanteln"></div></div>
   <label class="f">Hilfsmuskeln (optional)</label><input id="hlp" value="${esc(d.help || "")}">
@@ -350,6 +386,7 @@ function vExEdit(app, id) {
   $("#save", app).onclick = () => {
     d.name = $("#n", app).value.trim(); d.cats = $$(".checks input:checked", app).map((x) => x.value);
     d.scheme = $("#sch", app).value.trim() || null; d.muscle = $("#mus", app).value.trim() || null; d.equip = $("#equ", app).value.trim() || null; d.help = $("#hlp", app).value.trim() || null; d.tips = $("#tips", app).value.split("\n").map((t) => t.trim()).filter(Boolean);
+    d.mg = $("#mg", app).value || null;
     if (!d.name) return toast("Bitte einen Namen eingeben");
     if (!d.cats.length) return toast("Bitte mindestens eine Kategorie wählen");
     const nid = isNew ? "c_" + uid() : id; d.id = nid;

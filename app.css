@@ -115,3 +115,10 @@ details summary{cursor:pointer;color:var(--navy);font-weight:600;font-size:15px;
 .radio{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);flex:none}.radio.on{border:7px solid var(--acc)}
 nav.tabs a{font-size:10px}
 .muscle{font-size:14px;color:var(--mute);margin:4px 0}.muscle b{color:var(--ink);font-weight:600}.muscle span{font-size:13px}
+[hidden]{display:none!important}
+h3.mg{font-size:15px;color:var(--mute);margin:14px 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.chips button{border:0;border-radius:18px;padding:8px 14px;min-height:36px;font:600 14px/1.2 inherit;font-family:inherit;background:var(--card);color:var(--ink);cursor:pointer}
+.chips button.on{background:var(--navy);color:#fff}
+@media(prefers-color-scheme:dark){.chips button.on{color:#000}}
+.picker h2{font-size:17px;margin:16px 0 4px}
