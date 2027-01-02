@@ -1,6 +1,6 @@
 /* FitPlan – Training & Mealprep. Alle Daten bleiben auf dem Gerät (IndexedDB). */
 "use strict";
-const VERSION = "1.5.0";
+const VERSION = "1.5.1";
 
 /* ---------- Speicher (IndexedDB, Fallback localStorage) ---------- */
 const Store = {
@@ -276,8 +276,8 @@ function itemCard(plan, w, it, idx) {
    ${l ? `<div class="lastbox"><span class="small">Letztes Mal · ${fmtDate(l.date)}</span><b>${esc(setsText(l))}</b></div>` : `<div class="last">Noch keine Einträge für diese Übung.</div>`}
    ${progressHint(e, sch, l)}
    ${e && e.tips && e.tips.length ? `<details><summary>So geht's</summary><ul>${e.tips.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></details>` : ""}
-   <div class="sets"><span class="h">Satz</span><span class="h">kg</span><span class="h">Wdh.</span><span></span>
-   ${it.sets.map((s, i) => `<span class="n">${i + 1}</span><input inputmode="decimal" data-i="${i}" data-k="kg" value="${esc(s.kg)}" placeholder="${esc(ph(i, "kg"))}"><input inputmode="numeric" data-i="${i}" data-k="reps" value="${esc(s.reps)}" placeholder="${esc(ph(i, "reps"))}"><button class="chk ${s.done ? "on" : ""}" data-done="${i}" aria-label="Satz erledigt">✓</button>`).join("")}</div>
+   <div class="sets"><span class="h">Satz</span><span class="h">kg</span><span class="h">Wdh.</span><span></span><span></span>
+   ${it.sets.map((s, i) => `<span class="n">${i + 1}</span><input inputmode="decimal" data-i="${i}" data-k="kg" value="${esc(s.kg)}" placeholder="${esc(ph(i, "kg"))}"><input inputmode="numeric" data-i="${i}" data-k="reps" value="${esc(s.reps)}" placeholder="${esc(ph(i, "reps"))}"><button class="chk ${s.done ? "on" : ""}" data-done="${i}" aria-label="Satz erledigt">✓</button>${it.sets.length > 1 ? `<button class="delset" data-del="${i}" aria-label="Satz ${i + 1} löschen">✕</button>` : "<span></span>"}`).join("")}</div>
    <div class="btns"><button class="btn sec small" data-a="add">+ Satz</button><button class="btn sec small" data-a="pick">Übung ändern</button><a class="btn sec small" href="#ex:${esc(it.ex)}" style="text-decoration:none">Verlauf</a></div>`;
   $$("input", c).forEach((inp) => inp.addEventListener("change", () => { it.sets[+inp.dataset.i][inp.dataset.k] = inp.value.trim(); save("workouts"); }));
   $$("[data-done]", c).forEach((b) => b.onclick = () => {
@@ -286,6 +286,12 @@ function itemCard(plan, w, it, idx) {
     if (!s.done) { const row = $$(`input[data-i="${i}"]`, c); row.forEach((inp) => { if (!inp.value && inp.placeholder) { inp.value = inp.placeholder; s[inp.dataset.k] = inp.placeholder; } }); }
     s.done = !s.done; b.classList.toggle("on", s.done); save("workouts");
     if (s.done) startTimer(/^4/.test(sch) ? 150 : /1[25]|20/.test(sch) ? 75 : 120);
+  });
+  $$("[data-del]", c).forEach((b) => b.onclick = () => {
+    const i = +b.dataset.del, s = it.sets[i];
+    const del = () => { it.sets.splice(i, 1); save("workouts"); c.replaceWith(itemCard(plan, w, it, idx)); };
+    // nur nachfragen, wenn im Satz schon Wiederholungen stehen oder er abgehakt ist
+    if (s.done || s.reps) confirmBox(`Satz ${i + 1} mit deinen Eingaben löschen?`, "Löschen", del, true); else del();
   });
   $("[data-a=add]", c).onclick = () => { const p = it.sets[it.sets.length - 1] || {}; it.sets.push({ kg: p.kg || "", reps: "", done: false }); save("workouts"); c.replaceWith(itemCard(plan, w, it, idx)); };
   $("[data-a=pick]", c).onclick = () => {
