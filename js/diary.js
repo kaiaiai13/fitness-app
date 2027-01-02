@@ -83,6 +83,7 @@ function vDiary(app) {
   $$("[data-add]", app).forEach((b) => b.onclick = () => addSheet(b.dataset.add));
   $("#addbig", app).onclick = () => addSheet(d === today() ? defaultMeal() : "mittag");
   $$("[data-e]", app).forEach((a) => a.onclick = () => editEntry(list.find((e) => e.id === a.dataset.e)));
+  if (pendingAdd) { const o = pendingAdd; pendingAdd = null; amountSheet(o); }
   if ($("#copyy", app)) $("#copyy", app).onclick = () => { S.diary[d] = dayList(addDays(d, -1)).map((e) => Object.assign({}, e, { id: uid() })); save("diary").then(route); };
 }
 
@@ -93,6 +94,20 @@ function searchItems() {
   for (const k in fs) out.push({ type: "f", ref: k, name: fs[k].n, sub: S.customFoods[k] ? "Eigenes Lebensmittel" : "Lebensmittel", k: fs[k].k, unit: "100 g" });
   return out;
 }
+/* Favoriten: eigene Rezepte (c_…) sind es automatisch, alles andere per Stern. S.favs merkt nur ausdrückliche Entscheidungen. */
+const isFav = (type, ref) => { const k = type + ":" + ref; return k in S.favs ? S.favs[k] : type === "r" && ref.startsWith("c_") && !!S.customRecipes[ref]; };
+function setFav(type, ref, on) { S.favs[type + ":" + ref] = on; toast(on ? "Zu Favoriten hinzugefügt" : "Aus Favoriten entfernt"); return save("favs"); }
+const favorites = (items) => items.filter((x) => isFav(x.type, x.ref)).sort((a, b) => a.name.localeCompare(b.name, "de"));
+// Zuletzt eingetragene Menge, sonst 1 Portion/Stück bzw. 100 g
+function lastAmount(type, ref) {
+  const units = type === "r" ? ["Portion"] : unitsOf(ref);
+  for (const d of Object.keys(S.diary).sort().reverse()) { const e = S.diary[d].slice().reverse().find((x) => x.type === type && x.ref === ref && units.includes(x.unit)); if (e) return { unit: e.unit, amount: e.amount }; }
+  const unit = units.find((u) => u !== "g" && u !== "ml") || "g"; return { unit, amount: unit === "g" ? 100 : 1 };
+}
+const perOf = (type, ref, unit) => type === "r" ? nutrition(recipeById(ref)).per : perUnit(ref, unit);
+function addEntry(e) { const d = diaryDate || today(); (S.diary[d] || (S.diary[d] = [])).push(Object.assign({ id: uid() }, e)); return save("diary"); }
+// Neues Rezept aus dem Tagebuch: danach geht gleich die Mengenauswahl für diese Mahlzeit auf
+let newDishMeal = null, pendingAdd = null;
 function recents() {
   const seen = new Set(), out = [];
   const days = Object.keys(S.diary).sort().reverse();
@@ -102,25 +117,30 @@ function recents() {
 function addSheet(meal) {
   const items = searchItems();
   const m = sheet(`<h2 style="margin-top:0">Was hast du gegessen?</h2><button class="btn wide" id="scan" style="margin-bottom:10px">▮▯▮▮ Strichcode scannen</button><input type="search" id="sq" placeholder="Suchen, z. B. Skyr, Banane, Bowl" autocomplete="off"><div id="sr"></div>
-   <div class="btns"><button class="btn sec small" id="newfood">+ Neues Lebensmittel</button><button class="btn sec small" id="newdish">+ Neues Gericht aus Zutaten</button></div><button class="btn sec wide" data-close>Schließen</button>`);
+   <div class="btns"><button class="btn sec small" id="newfood">+ Neues Lebensmittel</button></div><button class="btn sec wide" data-close>Schließen</button>`);
   const draw = () => {
     const q = norm($("#sq", m).value.trim());
     let html;
     if (!q) {
-      const rc = recents();
-      html = rc.length ? `<h3 style="margin-top:12px">Zuletzt gegessen</h3><div class="list">${rc.map((e) => `<a class="row" data-t="${e.type}" data-r="${esc(e.ref)}" data-u="${esc(e.unit)}" data-a="${e.amount}"><span class="grow">${esc(e.name)}<br><span class="small">${esc(amountText(e))}</span></span><b>${Math.round(nOf(e).k)}</b></a>`).join("")}</div>` : `<p class="small">Tippe oben, um zu suchen. Gerichte aus deinen Rezepten und viele Lebensmittel sind schon drin.</p>`;
+      const fav = favorites(items), rc = recents().filter((e) => !isFav(e.type, e.ref));
+      html = `<div class="favh"><h3>★ Favoriten</h3><button class="btn sec small" id="newdish">+ Eigenes Rezept</button></div>` + (fav.length ? `<div class="list">${fav.map((x) => { const l = lastAmount(x.type, x.ref), p = perOf(x.type, x.ref, l.unit) || { k: 0, p: 0 };
+        return `<a class="row" data-t="${x.type}" data-r="${esc(x.ref)}" data-u="${esc(l.unit)}" data-a="${l.amount}"><span class="grow">${esc(x.name)}<br><span class="small">${esc(amountText(l))} · ${Math.round(p.k * l.amount)} kcal · ${Math.round(p.p * l.amount)} g Eiweiß</span></span><button class="btn fava" data-quick aria-label="${esc(x.name)} direkt eintragen">+</button></a>`; }).join("")}</div><p class="small">+ trägt die angezeigte Menge sofort ein. Auf den Namen tippen, um sie zu ändern.</p>`
+        : `<p class="small">Erstelle ein Rezept aus dem, was du oft isst. Es steht dann immer hier und ist mit einem Tipp eingetragen. Andere Gerichte und Lebensmittel kommen über den Stern ☆ dazu.</p>`);
+      html += rc.length ? `<h3 style="margin-top:12px">Zuletzt gegessen</h3><div class="list">${rc.map((e) => `<a class="row" data-t="${e.type}" data-r="${esc(e.ref)}" data-u="${esc(e.unit)}" data-a="${e.amount}"><span class="grow">${esc(e.name)}<br><span class="small">${esc(amountText(e))}</span></span><b>${Math.round(nOf(e).k)}</b></a>`).join("")}</div>` : `<p class="small">Tippe oben, um zu suchen. Gerichte aus deinen Rezepten und viele Lebensmittel sind schon drin.</p>`;
     } else {
       const words = q.split(/\s+/);
       const hits = items.filter((x) => words.every((w) => norm(x.name).includes(w))).sort((a, b) => (norm(a.name).startsWith(q) ? 0 : 1) - (norm(b.name).startsWith(q) ? 0 : 1) || (a.type === "r" ? -1 : 1) - (b.type === "r" ? -1 : 1)).slice(0, 40);
-      html = hits.length ? `<div class="list" style="margin-top:10px">${hits.map((x) => `<a class="row" data-t="${x.type}" data-r="${esc(x.ref)}"><span class="grow">${esc(x.name)}<br><span class="small">${x.sub} · ${Math.round(x.k)} kcal pro ${x.unit}</span></span><span class="chev"></span></a>`).join("")}</div>`
+      html = hits.length ? `<div class="list" style="margin-top:10px">${hits.map((x) => `<a class="row" data-t="${x.type}" data-r="${esc(x.ref)}"><span class="grow">${esc(x.name)}<br><span class="small">${isFav(x.type, x.ref) ? "★ " : ""}${x.sub} · ${Math.round(x.k)} kcal pro ${x.unit}</span></span><span class="chev"></span></a>`).join("")}</div>`
         : `<p class="small" style="margin-top:10px">Nichts gefunden. Lege es mit „Neues Lebensmittel“ an, die App merkt es sich.</p>`;
     }
     $("#sr", m).innerHTML = html;
-    $$("#sr [data-t]", m).forEach((a) => a.onclick = () => { m.remove(); amountSheet({ type: a.dataset.t, ref: a.dataset.r, unit: a.dataset.u, amount: num(a.dataset.a), meal }); });
+    $$("#sr [data-t]", m).forEach((a) => a.onclick = () => { m.remove(); amountSheet({ type: a.dataset.t, ref: a.dataset.r, unit: a.dataset.u, amount: +a.dataset.a || null, meal }); });
+    $$("#sr [data-quick]", m).forEach((b) => b.onclick = (ev) => { ev.stopPropagation(); const a = b.parentElement.dataset, per = perOf(a.t, a.r, a.u); m.remove(); if (!per) return amountSheet({ type: a.t, ref: a.r, meal });
+      const name = a.t === "r" ? recipeById(a.r).name : food(a.r).n; addEntry({ type: a.t, ref: a.r, name, unit: a.u, amount: +a.a, meal, per }).then(() => { toast(`${name} hinzugefügt`); route(); }); });
+    if ($("#newdish", m)) $("#newdish", m).onclick = () => { m.remove(); newDishMeal = meal; go("redit:neu-tb"); };
   };
   $("#sq", m).oninput = draw; draw(); setTimeout(() => $("#sq", m).focus(), 50);
   $("#newfood", m).onclick = () => { const name = $("#sq", m).value.trim(); m.remove(); newFoodSheet(name, (fk) => amountSheet({ type: "f", ref: fk, meal })); };
-  $("#newdish", m).onclick = () => { m.remove(); go("redit:neu-tb"); };
   $("#scan", m).onclick = () => { m.remove(); scanToDiary(meal); };
 }
 function amountSheet(o, existing) {
@@ -129,8 +149,8 @@ function amountSheet(o, existing) {
   const name = isR ? r.name : f.n, units = isR ? ["Portion"] : unitsOf(o.ref);
   let unit = o.unit && units.includes(o.unit) ? o.unit : isR ? "Portion" : units.find((u) => u !== "g" && u !== "ml") || "g";
   let amount = o.amount || (unit === "g" || unit === "ml" ? 100 : 1), meal = o.meal || defaultMeal();
-  const per = () => isR ? nutrition(r).per : perUnit(o.ref, unit);
-  const m = sheet(`<h2 style="margin-top:0">${esc(name)}</h2>
+  const per = () => perOf(o.type, o.ref, unit);
+  const m = sheet(`<div style="display:flex;align-items:flex-start;gap:8px"><h2 style="margin:8px 0 0;flex:1">${esc(name)}</h2><button class="star" id="star"></button></div>
    <label class="f">Menge</label><div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px"><input id="am" inputmode="decimal" value="${de(amount, 2)}"><select id="un">${units.map((u) => `<option ${u === unit ? "selected" : ""}>${u}</option>`).join("")}</select></div>
    <div class="btns" id="quick"></div>
    <label class="f">Mahlzeit</label><div class="seg" id="ml">${MEALS.map(([k, l]) => `<button data-v="${k}" class="${k === meal ? "on" : ""}">${l.replace("essen", "")}</button>`).join("")}</div>
@@ -145,6 +165,8 @@ function amountSheet(o, existing) {
   $("#un", m).onchange = (e) => { const was = unit; unit = e.target.value; if ((was === "g") !== (unit === "g")) { amount = unit === "g" || unit === "ml" ? 100 : 1; $("#am", m).value = amount; } quick(); pv(); };
   $$("#ml button", m).forEach((b) => b.onclick = () => { meal = b.dataset.v; $$("#ml button", m).forEach((x) => x.classList.toggle("on", x === b)); });
   quick(); pv();
+  const star = () => { const on = isFav(o.type, o.ref), b = $("#star", m); b.textContent = on ? "★" : "☆"; b.setAttribute("aria-label", on ? "Aus Favoriten entfernen" : "Zu Favoriten hinzufügen"); };
+  star(); $("#star", m).onclick = () => { setFav(o.type, o.ref, !isFav(o.type, o.ref)); star(); };
   $("#ok", m).onclick = () => {
     const p = per(); if (!p || !(amount > 0)) return toast("Bitte eine Menge eingeben");
     const d = diaryDate || today(), list = S.diary[d] || (S.diary[d] = []);
