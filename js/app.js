@@ -1,6 +1,6 @@
 /* FitPlan – Training & Mealprep. Alle Daten bleiben auf dem Gerät (IndexedDB). */
 "use strict";
-const VERSION = "1.5.0";
+const VERSION = "1.7.0";
 
 /* ---------- Speicher (IndexedDB, Fallback localStorage) ---------- */
 const Store = {
@@ -233,7 +233,8 @@ function vTraining(app) {
   <div class="plans">${PLANS.map((p) => { const cur = w[p.id] && !w[p.id].done ? `Läuft seit ${fmtDate(w[p.id].date)}` : "Training starten";
     return `<a class="plan" href="#plan:${p.id}"><b>${esc(p.name)}</b><span class="sub">${esc(p.sub)}</span><span class="tag">${cur}</span></a>`; }).join("")}</div>
   <h2>Übungen</h2><div class="list"><a class="row chev" href="#bib:alle"><span class="grow"><b>Alle Übungen nach Muskelgruppe</b></span><span class="small">${allEx().length}</span></a>${PLANS.map((p) => `<a class="row chev" href="#bib:${p.id}"><span class="grow">Alle ${esc(p.name)}-Übungen</span><span class="small">${planPool(p).length}</span></a>`).join("")}</div>
-  <div class="btns"><a class="btn sec" href="#exedit:neu" style="text-decoration:none">+ Eigene Übung</a></div>`;
+  <div class="btns"><button class="btn" id="geraet">📷 Gerät fotografieren</button><a class="btn sec" href="#exedit:neu" style="text-decoration:none">+ Eigene Übung</a></div>`;
+  $("#geraet", app).onclick = geraetFoto;
 }
 function planPool(p) { const cats = new Set(p.slots.flatMap((s) => s.cats)); return allEx().filter((e) => e.cats && e.cats.some((c) => cats.has(c)) && (e.eq === "beide" || e.eq === p.eq)); }
 
@@ -324,7 +325,8 @@ function vBib(app, pid) {
   <input type="search" id="bibq" placeholder="Übung, Muskel oder Gerät suchen" aria-label="Übungen durchsuchen" value="${esc(bibState.q)}">
   <div class="chips">${["", ...areas].map((a) => `<button data-area="${esc(a)}">${esc(a || "Alle")}</button>`).join("")}</div>
   ${groupedHtml(pool, row)}<p class="empty" id="bib0" hidden>Keine Übung gefunden.</p>
-  <div class="btns"><a class="btn wide" href="#exedit:neu" style="text-decoration:none;text-align:center">+ Eigene Übung hinzufügen</a></div>`;
+  <div class="btns"><button class="btn wide" id="geraet">📷 Gerät fotografieren</button><a class="btn sec wide" href="#exedit:neu" style="text-decoration:none;text-align:center">+ Eigene Übung hinzufügen</a></div>`;
+  $("#geraet", app).onclick = geraetFoto;
   const apply = () => { const n = filterGrouped(app, bibState.q, bibState.area); $("#bibn", app).textContent = n; $("#bib0", app).hidden = n > 0;
     $$("[data-area]", app).forEach((b) => { const on = b.dataset.area === bibState.area; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }); };
   $("#bibq", app).oninput = (ev) => { bibState.q = ev.target.value; apply(); };
@@ -338,6 +340,7 @@ function vEx(app, id) {
   app.innerHTML = `<a class="back" href="javascript:history.back()">‹ Zurück</a><h1>${esc(e.name)}</h1>
   <p><span class="pill">${esc(MG_LABEL[mgOf(e)])}</span><span class="pill">${e.eq === "hotel" ? "Hotel" : e.eq === "beide" ? "Studio & Hotel" : "Studio"}</span></p>
   ${muscleLine(e)}<div class="fig">${figHtml(e)}</div>
+  ${e.shot && !e.photo ? `<details><summary>Mein Foto vom Gerät</summary><div class="fig"><img src="${esc(e.shot)}" alt="Foto vom Gerät"></div></details>` : ""}
   ${e.tips && e.tips.length ? `<ul>${e.tips.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}
   <div class="btns"><button class="btn sec small" id="fav">${e.fav ? "★ Favorit" : "☆ Als Favorit"}</button><a class="btn sec small" href="#exedit:${esc(id)}" style="text-decoration:none">Bearbeiten</a></div>
   <h2>Verlauf</h2>
@@ -361,7 +364,8 @@ function resizeImage(file) {
   });
 }
 function vExEdit(app, id) {
-  const isNew = id === "neu", base = isNew ? { name: "", cats: [], eq: "gym", tips: [], fig: "", scheme: "" } : exById(id);
+  const draft = exDraft; exDraft = null; // Vorschlag aus der Foto-Erkennung
+  const isNew = id === "neu", base = isNew ? draft || { name: "", cats: [], eq: "gym", tips: [], fig: "", scheme: "" } : exById(id);
   if (!base) return vTraining(app);
   const d = JSON.parse(JSON.stringify(base));
   const builtin = !isNew && EXERCISES.some((e) => e.id === id);
@@ -530,9 +534,12 @@ function vMore(app) {
    <button class="btn wide" id="exp">Backup erstellen</button><p class="small">Im Teilen-Menü „In Dateien sichern“ → iCloud Drive wählen.</p></div>
   <div class="card"><h3>Backup wiederherstellen</h3><p class="small">Ersetzt die Daten auf diesem Gerät durch die Datei.</p><label class="btn sec wide" style="display:flex;justify-content:center;align-items:center">Backup-Datei wählen<input type="file" accept=".json,application/json" id="imp" hidden></label></div>
   <div class="card"><h3>Hinweise</h3><ul class="small"><li>Öffne FitPlan immer über das Symbol auf dem Home-Bildschirm. Safari und die Home-Bildschirm-App haben getrennte Speicher.</li><li>Die App funktioniert offline, auch im Studio ohne Empfang.</li><li>Speicher: <span id="pers">wird geprüft …</span></li></ul></div>
+  <div class="card"><h3>Foto-Erkennung für Geräte</h3><p class="small">${gemKey.get() ? "Eingerichtet. Der Schlüssel liegt nur auf diesem iPhone und ist nicht im Backup." : "Noch nicht eingerichtet. Dafür brauchst du einen kostenlosen Schlüssel von Google."}</p><div class="btns"><button class="btn sec small" id="gkey">${gemKey.get() ? "Schlüssel ändern" : "Einrichten"}</button>${gemKey.get() ? `<button class="btn danger small" id="gkdel">Schlüssel entfernen</button>` : ""}</div></div>
   <div class="card"><h3>Zurücksetzen</h3><p class="small">Ausgeblendete Übungen und Rezepte wieder anzeigen.</p><button class="btn sec small" id="unhide">Alles wieder einblenden</button></div>
   <p class="small" style="text-align:center">FitPlan ${VERSION}</p>`;
   $("#exp", app).onclick = exportBackup;
+  $("#gkey", app).onclick = () => keySheet();
+  if ($("#gkdel", app)) $("#gkdel", app).onclick = () => { gemKey.set(""); toast("Schlüssel entfernt"); route(); };
   $("#imp", app).onchange = (e) => importBackup(e.target.files[0]);
   $("#unhide", app).onclick = () => { S.hiddenEx = []; S.hiddenRecipes = []; save("hiddenEx"); save("hiddenRecipes"); toast("Alles wieder sichtbar"); };
   (navigator.storage && navigator.storage.persisted ? navigator.storage.persisted() : Promise.resolve(null)).then((p) => { $("#pers", app).textContent = p ? "dauerhaft geschützt" : p === false ? "vom System verwaltet, deshalb Backups machen" : "unbekannt"; });

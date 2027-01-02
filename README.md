@@ -7,6 +7,7 @@ Offline nutzbare Web-App (PWA) fürs iPhone: Trainingspläne (Push, Pull, Beine,
 
 ## Aufbau
 - `index.html`, `app.css`, `js/app.js` – die App
+- `js/geraet.js` – Gerät fotografieren, Übung automatisch anlegen (Google Gemini mit eigenem Gratis-Schlüssel, nur auf dem Gerät gespeichert)
 - `js/data-training.js` – Übungen, Pläne und Übungsgrafiken (erzeugt mit `tools/gen_ex.py`)
 - `js/data-food.js` – Nährwerte pro 100 g
 - `js/data-recipes.js` – die 10 Mealprep-Gerichte
