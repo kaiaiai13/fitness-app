@@ -35,7 +35,7 @@ const Store = {
   clear() { if (!this.db) { Object.keys(localStorage).filter(k => k.startsWith("fp:")).forEach(k => localStorage.removeItem(k)); return Promise.resolve(); }
     return new Promise((res) => { const tx = this.db.transaction("kv", "readwrite"); tx.objectStore("kv").clear(); tx.oncomplete = res; }); }
 };
-const DEFAULTS = { customEx: {}, hiddenEx: [], customRecipes: {}, hiddenRecipes: [], customFoods: {}, logs: [], workouts: {}, lastPicks: {}, selection: {}, diary: {}, profile: {}, shop: {}, portions: {}, meta: {} };
+const DEFAULTS = { customEx: {}, hiddenEx: [], customRecipes: {}, hiddenRecipes: [], customFoods: {}, logs: [], workouts: {}, lastPicks: {}, selection: {}, diary: {}, favs: {}, profile: {}, shop: {}, portions: {}, meta: {} };
 const KEYS = Object.keys(DEFAULTS);
 let S = JSON.parse(JSON.stringify(DEFAULTS));
 function save(k) { return Store.set(k, S[k]); }
@@ -277,8 +277,8 @@ function itemCard(plan, w, it, idx) {
    ${l ? `<div class="lastbox"><span class="small">Letztes Mal · ${fmtDate(l.date)}</span><b>${esc(setsText(l))}</b></div>` : `<div class="last">Noch keine Einträge für diese Übung.</div>`}
    ${progressHint(e, sch, l)}
    ${e && e.tips && e.tips.length ? `<details><summary>So geht's</summary><ul>${e.tips.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></details>` : ""}
-   <div class="sets"><span class="h">Satz</span><span class="h">kg</span><span class="h">Wdh.</span><span></span>
-   ${it.sets.map((s, i) => `<span class="n">${i + 1}</span><input inputmode="decimal" data-i="${i}" data-k="kg" value="${esc(s.kg)}" placeholder="${esc(ph(i, "kg"))}"><input inputmode="numeric" data-i="${i}" data-k="reps" value="${esc(s.reps)}" placeholder="${esc(ph(i, "reps"))}"><button class="chk ${s.done ? "on" : ""}" data-done="${i}" aria-label="Satz erledigt">✓</button>`).join("")}</div>
+   <div class="sets"><span class="h">Satz</span><span class="h">kg</span><span class="h">Wdh.</span><span></span><span></span>
+   ${it.sets.map((s, i) => `<span class="n">${i + 1}</span><input inputmode="decimal" data-i="${i}" data-k="kg" value="${esc(s.kg)}" placeholder="${esc(ph(i, "kg"))}"><input inputmode="numeric" data-i="${i}" data-k="reps" value="${esc(s.reps)}" placeholder="${esc(ph(i, "reps"))}"><button class="chk ${s.done ? "on" : ""}" data-done="${i}" aria-label="Satz erledigt">✓</button>${it.sets.length > 1 ? `<button class="delset" data-del="${i}" aria-label="Satz ${i + 1} löschen">✕</button>` : "<span></span>"}`).join("")}</div>
    <div class="btns"><button class="btn sec small" data-a="add">+ Satz</button><button class="btn sec small" data-a="pick">Übung ändern</button><a class="btn sec small" href="#ex:${esc(it.ex)}" style="text-decoration:none">Verlauf</a></div>`;
   $$("input", c).forEach((inp) => inp.addEventListener("change", () => { it.sets[+inp.dataset.i][inp.dataset.k] = inp.value.trim(); save("workouts"); }));
   $$("[data-done]", c).forEach((b) => b.onclick = () => {
@@ -287,6 +287,12 @@ function itemCard(plan, w, it, idx) {
     if (!s.done) { const row = $$(`input[data-i="${i}"]`, c); row.forEach((inp) => { if (!inp.value && inp.placeholder) { inp.value = inp.placeholder; s[inp.dataset.k] = inp.placeholder; } }); }
     s.done = !s.done; b.classList.toggle("on", s.done); save("workouts");
     if (s.done) startTimer(/^4/.test(sch) ? 150 : /1[25]|20/.test(sch) ? 75 : 120);
+  });
+  $$("[data-del]", c).forEach((b) => b.onclick = () => {
+    const i = +b.dataset.del, s = it.sets[i];
+    const del = () => { it.sets.splice(i, 1); save("workouts"); c.replaceWith(itemCard(plan, w, it, idx)); };
+    // nur nachfragen, wenn im Satz schon Wiederholungen stehen oder er abgehakt ist
+    if (s.done || s.reps) confirmBox(`Satz ${i + 1} mit deinen Eingaben löschen?`, "Löschen", del, true); else del();
   });
   $("[data-a=add]", c).onclick = () => { const p = it.sets[it.sets.length - 1] || {}; it.sets.push({ kg: p.kg || "", reps: "", done: false }); save("workouts"); c.replaceWith(itemCard(plan, w, it, idx)); };
   $("[data-a=pick]", c).onclick = () => {
@@ -442,7 +448,7 @@ function vRecipe(app, id) {
   <h2>Einkaufsliste</h2><div class="card shop" id="shop"></div>
   <div class="btns"><button class="btn sec small" id="copy">Liste kopieren</button>${navigator.share ? '<button class="btn sec small" id="share">Teilen (z. B. an Erinnerungen)</button>' : ""}<button class="btn sec small" id="reset">Haken entfernen</button></div>
   <h2>Zubereitung</h2><p class="small" id="stepnote"></p><ol class="steps">${(r.steps || []).map((s) => `<li>${esc(s)}</li>`).join("")}</ol>
-  <div class="btns"><a class="btn sec" href="#redit:${esc(id)}" style="text-decoration:none">Bearbeiten</a><button class="btn sec" id="dup">Als Vorlage kopieren</button><button class="btn danger" id="del">${builtin ? "Ausblenden" : "Löschen"}</button></div>`;
+  <div class="btns"><button class="btn sec" id="rfav"></button><a class="btn sec" href="#redit:${esc(id)}" style="text-decoration:none">Bearbeiten</a><button class="btn sec" id="dup">Als Vorlage kopieren</button><button class="btn danger" id="del">${builtin ? "Ausblenden" : "Löschen"}</button></div>`;
   const chk = S.shop[id] || (S.shop[id] = {});
   const draw = () => {
     const f = n / (r.portions || 1), nu = nutrition(r), p = nu.per;
@@ -464,9 +470,11 @@ function vRecipe(app, id) {
   $("#copy", app).onclick = () => navigator.clipboard.writeText(listText()).then(() => toast("Einkaufsliste kopiert"), () => toast("Kopieren nicht möglich"));
   if ($("#share", app)) $("#share", app).onclick = () => navigator.share({ title: "Einkaufsliste", text: listText() }).catch(() => {});
   $("#reset", app).onclick = () => { S.shop[id] = {}; save("shop"); route(); };
+  const star = () => { $("#rfav", app).textContent = isFav("r", id) ? "★ Favorit im Tagebuch" : "☆ Als Favorit im Tagebuch"; };
+  star(); $("#rfav", app).onclick = () => { setFav("r", id, !isFav("r", id)); star(); };
   $("#dup", app).onclick = () => { const c = JSON.parse(JSON.stringify(r)); c.id = "c_" + uid(); c.name = r.name + " (Kopie)"; S.customRecipes[c.id] = c; save("customRecipes").then(() => go("redit:" + c.id)); };
   $("#del", app).onclick = () => confirmBox(builtin ? "Rezept ausblenden? Über Backup → Zurücksetzen kommt es wieder." : "Rezept endgültig löschen?", builtin ? "Ausblenden" : "Löschen", () => {
-    if (builtin) { S.hiddenRecipes.push(id); save("hiddenRecipes"); } else { delete S.customRecipes[id]; save("customRecipes"); } go("rezepte"); }, true);
+    if (builtin) { S.hiddenRecipes.push(id); save("hiddenRecipes"); } else { delete S.customRecipes[id]; save("customRecipes"); delete S.favs["r:" + id]; save("favs"); } go("rezepte"); }, true);
   draw();
 }
 function vRecipeEdit(app, id) {
@@ -474,15 +482,17 @@ function vRecipeEdit(app, id) {
   if (!src) return vRecipes(app);
   const d = JSON.parse(JSON.stringify(src));
   const names = Object.values(Object.assign({}, FOODS, S.customFoods)).map((f) => f.n);
-  app.innerHTML = `<a class="back" href="javascript:history.back()">‹ Zurück</a><h1>${fromDiary ? "Neues Gericht" : isNew ? "Neues Rezept" : "Rezept bearbeiten"}</h1>${fromDiary ? '<p class="sub">Trage die Zutaten ein. Danach findest du das Gericht im Tagebuch über die Suche und unter Rezepte.</p>' : ""}
+  const extra = `<label class="f">Hinweis (z. B. Kalt essbar)</label><input id="eat" value="${esc(d.eat || "")}">
+  <label class="f">Schlagworte (mit Komma getrennt)</label><input id="tags" value="${esc((d.tags || []).join(", "))}">`;
+  const steps = `<h2>Zubereitung</h2><p class="small">Ein Schritt pro Zeile.</p><textarea id="steps" style="min-height:180px">${esc((d.steps || []).join("\n"))}</textarea>`;
+  app.innerHTML = `<a class="back" href="javascript:history.back()">‹ Zurück</a><h1>${fromDiary ? "Eigenes Rezept" : isNew ? "Neues Rezept" : "Rezept bearbeiten"}</h1>${fromDiary ? '<p class="sub">Trage Name und Zutaten ein. Das Rezept steht danach im Tagebuch unter Favoriten und im Reiter Rezepte.</p>' : ""}
   <label class="f">Name</label><input id="n" value="${esc(d.name)}" placeholder="z. B. Chili sin Carne">
   <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px"><div><label class="f">Portionen</label><input id="por" inputmode="numeric" value="${esc(d.portions)}"></div><div><label class="f">Zeit (Minuten)</label><input id="time" inputmode="numeric" value="${esc(d.time || "")}"></div></div>
-  <label class="f">Hinweis (z. B. Kalt essbar)</label><input id="eat" value="${esc(d.eat || "")}">
-  <label class="f">Schlagworte (mit Komma getrennt)</label><input id="tags" value="${esc((d.tags || []).join(", "))}">
+  ${fromDiary ? "" : extra}
   <h2>Zutaten für ${'<span id="pn">' + esc(d.portions) + "</span>"} Portionen</h2><p class="small">Menge, Einheit, Zutat. Bekannte Zutaten werden erkannt und für die Nährwerte genutzt. Gewürze brauchen keine Menge.</p>
   <datalist id="foods">${names.map((x) => `<option value="${esc(x)}">`).join("")}</datalist>
   <div id="ings"></div><button class="btn sec small" id="addi">+ Zutat</button>
-  <h2>Zubereitung</h2><p class="small">Ein Schritt pro Zeile.</p><textarea id="steps" style="min-height:180px">${esc((d.steps || []).join("\n"))}</textarea>
+  ${fromDiary ? `<details style="margin-top:14px"><summary>Zubereitung, Hinweis, Schlagworte (optional)</summary>${extra}${steps}</details>` : steps}
   <details style="margin-top:14px"><summary>Nährwerte selbst eintragen (statt berechnen)</summary><p class="small">Nur ausfüllen, wenn du die Werte pro Portion genau kennst.</p>
    <div class="nutri" style="text-align:left">${[["k", "kcal"], ["p", "Eiweiß g"], ["c", "Kohlenhydr. g"], ["f", "Fett g"]].map(([k, l]) => `<div><span>${l}</span><input inputmode="decimal" data-m="${k}" value="${esc((d.manual || {})[k] || "")}"></div>`).join("")}</div></details>
   <div class="btns" style="margin-top:20px"><button class="btn wide" id="save">Speichern</button></div>`;
@@ -511,7 +521,7 @@ function vRecipeEdit(app, id) {
     d.ing = d.ing.filter((i) => i.n && i.n.trim());
     const m = {}; $$("[data-m]", app).forEach((el) => { const v = num(el.value); if (v != null) m[el.dataset.m] = v; }); d.manual = m.k ? m : null;
     const nid = isNew ? "c_" + uid() : id; d.id = nid; S.customRecipes[nid] = d;
-    save("customRecipes").then(() => { toast(fromDiary ? "Gericht gespeichert. Jetzt über + hinzufügen." : "Rezept gespeichert"); go(fromDiary ? "tagebuch" : "r:" + nid); });
+    save("customRecipes").then(() => { toast(isNew ? "Rezept gespeichert, steht jetzt unter Favoriten" : "Rezept gespeichert"); if (fromDiary) { pendingAdd = { type: "r", ref: nid, meal: newDishMeal }; newDishMeal = null; } go(fromDiary ? "tagebuch" : "r:" + nid); });
   };
 }
 function foodSheet(ing, done) {

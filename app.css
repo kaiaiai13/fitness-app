@@ -40,13 +40,14 @@ p{margin:6px 0}
 .last{font-size:14px;color:var(--mute);margin:4px 0}
 .hint{font-size:14px;background:#fff4e8;color:#7a3e05;border-radius:10px;padding:8px 10px;margin:6px 0}
 @media(prefers-color-scheme:dark){.hint{background:#3a2610;color:#ffd7aa}}
-.sets{display:grid;grid-template-columns:2.4em minmax(0,1fr) minmax(0,1fr) 48px;gap:6px;align-items:center;margin-top:8px}
+.sets{display:grid;grid-template-columns:2.4em minmax(0,1fr) minmax(0,1fr) 48px 36px;gap:6px;align-items:center;margin-top:8px}
 .sets .h{font-size:12px;color:var(--mute);text-align:center}
 .sets .n{color:var(--mute);font-weight:600;text-align:center}
 input,select,textarea{font:16px inherit;font-family:inherit;color:var(--ink);background:var(--soft);border:1px solid transparent;border-radius:10px;padding:10px;width:100%;min-height:44px}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--navy)}
 textarea{min-height:110px;resize:vertical}
 .sets input{text-align:center}
+.delset{appearance:none;border:0;background:transparent;color:var(--mute);font-size:16px;min-height:44px;padding:0;cursor:pointer}
 .chk{width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background:transparent;font-size:20px;color:transparent;cursor:pointer}
 .chk.on{background:var(--ok);border-color:var(--ok);color:#fff}
 .done-card{opacity:.75}
@@ -121,4 +122,7 @@ h3.mg{font-size:15px;color:var(--mute);margin:14px 0 6px}
 .chips button{border:0;border-radius:18px;padding:8px 14px;min-height:36px;font:600 14px/1.2 inherit;font-family:inherit;background:var(--card);color:var(--ink);cursor:pointer}
 .chips button.on{background:var(--navy);color:#fff}
 @media(prefers-color-scheme:dark){.chips button.on{color:#000}}
+.fava{width:44px;padding:0;font-size:22px;flex:none}
+.favh{display:flex;align-items:center;gap:8px;margin-top:14px}.favh h3{flex:1}
+.star{border:0;background:transparent;color:var(--acc);font-size:28px;line-height:1;width:44px;height:44px;flex:none;cursor:pointer}
 .picker h2{font-size:17px;margin:16px 0 4px}
